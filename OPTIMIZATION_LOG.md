@@ -127,3 +127,54 @@ dotnet msbuild OcrTranslator.csproj -p:Configuration=Debug -p:Platform=x64 -p:En
 ---
 
 *2026-06-29 · 极客 OCR v4.0 代码质量优化*
+
+---
+
+# 第二轮优化记录（2026-10-21）
+
+> 两大用户反馈缺陷修复 + 全代码遍历发现的 9 项问题修复。
+
+## 一、缺陷修复（用户反馈）
+
+### 1. 括号开头的识别文本无法翻译
+
+| 项 | 内容 |
+|---|------|
+| 根因 | `MainViewModel.TranslateCoreAsync` / `MainWindow.TranslateButton_Click` / `PlaySpeechButton_Click` 用 `text.StartsWith("(")` 区分占位符与真实内容，误伤以括号开头的真实文本（静默不翻译） |
+| 修复 | 占位符/错误信息不再写入文本框（原文框留空走水印 + InfoBar 提示）；VM 新增 `TranslateFailed` 事件，翻译失败走 View 层 InfoBar；所有前缀判断删除，守卫只保留 `IsNullOrWhiteSpace` |
+
+### 2. OCR 识别后程序焦点不对
+
+| 项 | 内容 |
+|---|------|
+| 根因 | ① `ForceForeground` 的 AttachThreadInput 在异步 OCR 等待后受 Windows 前台锁制约不可靠；② 无条件 `SW_RESTORE` 会取消最大化；③ `_initialFocusSet` 只在首次激活聚焦原文框，OCR 恢复后键盘焦点丢失；④ QuickTranslate 翻译耗时期间前台切换会误粘贴到错误窗口 |
+| 修复 | `ForceForeground` 重写为三级兜底（正常 Activate → 模拟 Alt 键绕前台锁 → AttachThreadInput）；`IsIconic` 时才 SW_RESTORE；OCR 收尾统一 `RestoreAfterOcr`（主窗前台化 → 关 Loading → Dispose 截图窗 → 聚焦原文框）；QuickTranslate 记录目标窗口句柄，粘贴前校验前台未变，变化则只存剪贴板 + InfoBar 提示 |
+
+## 二、遍历发现的问题修复
+
+| # | 文件 | 问题 | 修复 |
+|---|------|------|------|
+| 1 | `Platform/CaptureWindow.cs` + `MainWindow.xaml.cs` | **GDI 位图泄漏**：`Dispose()` 从未被调用，每次 OCR 泄漏 3 个屏幕大小位图 | 新增 `_closed` 幂等守卫（正常完成不误触 `Cancelled`）；MainWindow 在取消/完成两处调用 `Dispose()` |
+| 2 | `Services/BaiduTranslator.cs` | 翻译 API 用 GET 拼 q，长文本超 URL 限制 | 改 `FormUrlEncodedContent` POST |
+| 3 | `Services/HotkeyService.cs` | `RegisterHotKey` DllImport 缺 `SetLastError=true`，失败原因误报 | 补上声明 |
+| 4 | `Services/BaiduTokenProvider.cs` | `UpdateCredentials` 只比较 ApiKey，改 SecretKey 不清缓存 | ApiKey/SecretKey 任一变化即清对应 Token |
+| 5 | `App.xaml.cs` | 共享 HttpClient 15s 超时，高精度 OCR/长文翻译可能超时 | 提至 30s |
+| 6 | `Models/OcrMode.cs` | 驾驶证/票据等 9 个键值对结果模式标记为 General，仍会被自动翻译 | 新增 `Structured` 构造参数，证件/车牌/票据全部标记 |
+| 7 | `Services/BaiduTranslator.cs` | `SplitByLanguage` 纯标点开头独立成段，白耗按次计费配额 | 标点/数字不切分、不锚定，并入首个语言段 |
+| 8 | `Views/SettingsWindow.xaml.cs` | System 模式下跟随系统暗色时 caption 按钮不反色 | 改用根元素 `ActualTheme`（类型 `ElementTheme`）判断 + 监听 `ActualThemeChanged` 实时更新 |
+| 9 | 杂项 | `Closed` 处理器 if/else 重复；Logger 全同步写盘占 UI 线程；`AppSettings.Set/Save` 无锁 | Closed 去重；Logger 改混合模式（Error 同步、其余后台队列批量写、退出前 `Flush()`）；AppSettings 加锁（Monitor 可重入，嵌套安全） |
+
+## 三、构建环境修复（本机）
+
+- dotnet SDK 10.0.303 缺 PRI 任务 DLL（v3 时代 10.0.301 的手工补丁未随 SDK 升级迁移）→ 从残留目录复制 `AppxPackage` 修复
+- VS Build Tools 2026 装回（winget + bootstrapper modify 补 `VC.Tools.x86.x64`；注意新版 `setup.exe modify` 不认 `--wait`，必须用 bootstrapper）
+- BuildTools 的 MSBuild 同样缺 PRI DLL → 同方案复制
+- `build.cmd` / `publish.ps1` 的 vswhere 补 `-products *`（否则查不到 BuildTools 产品线）
+
+## 四、编译验证
+
+VS MSBuild 全量重建：**0 错误**（预存 MVVMTK0045 警告与本次改动无关），产物 `bin\x64\Debug\net10.0-windows10.0.19041.0\OcrTranslator.exe`。
+
+---
+
+*2026-10-21 · 极客 OCR v4.0 第二轮优化*

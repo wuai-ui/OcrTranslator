@@ -88,6 +88,11 @@ description: 极客 OCR v4.0（WinUI 3 + .NET 10）项目开发规范与新增�
 | x:Class 编译崩 | 与 cs namespace 不一致 | 两边统一命名空间 |
 | 手动 XamlCompiler exit=1 无输出 | XAML 错被吞 | 换 VS MSBuild 看 WMC |
 | PowerShell DrawString 报 PointF | Rectangle 重载解析 | 用 `RectangleF` |
+| MSB4062 找不到 Pri.Tasks.dll | dotnet SDK/BuildTools 精简版缺 PRI 任务 | 从完整 VS 或旧 SDK 目录复制 `Microsoft\VisualStudio\v18.0\AppxPackage` 到对应 MSBuild/SDK 目录（v3/v4 都踩过）|
+| vswhere 找不到 MSBuild（装的是 BuildTools）| 默认不查 BuildTools 产品线 | vswhere 加 `-products *` |
+| setup.exe modify 报 exit 87 | 新版安装器不认 `--wait` | 用 bootstrapper（vs_BuildTools.exe）传 `--wait` |
+| VS MSBuild 报 GetLatestMSVCVersion 失败 | 缺 VC 工具集 | 装 `Microsoft.VisualStudio.Component.VC.Tools.x86.x64` |
+| CS0103 ActualTheme 不存在 | WinAppSDK 1.7 无该枚举名 | 属性类型是 `ElementTheme`，比较用 `ElementTheme.Dark` |
 
 ## 六、目录约定
 
