@@ -83,6 +83,9 @@ namespace OcrTranslator.Views
             _tokenProvider = App.Services.GetService<IBaiduTokenProvider>()!;
             Vm = App.Services.GetService<MainViewModel>()!;
 
+            // 翻译失败提示走 InfoBar（VM 只抛事件，不把错误写进译文框）
+            Vm.TranslateFailed += msg => ShowInfo(InfoBarSeverity.Error, $"翻译失败：{msg}");
+
             // 托盘命令
             ShowWindowCommand = new RelayCommand(ForceForeground);
             MenuSettingsCommand = new RelayCommand(OpenSettingsWindow);
@@ -95,6 +98,7 @@ namespace OcrTranslator.Views
                 _mediaPlayer.Dispose();
                 _ttsCts?.Cancel();
                 _ttsCts?.Dispose();
+                Logger.Flush(); // 强杀前清空后台日志队列
                 Process.GetCurrentProcess().Kill();
             });
 
@@ -231,7 +235,9 @@ namespace OcrTranslator.Views
                 _captureWindow.Cancelled += () =>
                 {
                     _isCapturing = false;
+                    var cw = _captureWindow;
                     _captureWindow = null;
+                    cw?.Dispose(); // 释放 3 个 GDI 位图（屏幕大小，不释放会累积泄漏）
                     Logger.Info("MainWindow", "截图已取消，静默退出");
                 };
                 _captureWindow.Show();
@@ -255,6 +261,19 @@ namespace OcrTranslator.Views
                 var loadingWin = new LoadingWindow();
                 loadingWin.Activate();
 
+                // OCR 完成后的统一收尾：主窗先行前台化，Loading 再关闭（销毁非前台窗不改变前台），
+                // 键盘焦点落到原文框，保证立即可 Ctrl+A / Ctrl+C
+                void RestoreAfterOcr()
+                {
+                    ForceForeground();
+                    loadingWin.Close();
+                    var cw = _captureWindow;
+                    _captureWindow = null;
+                    cw?.Dispose(); // 释放截图窗口的 GDI 位图
+                    _isCapturing = false;
+                    OriginalTextBox?.Focus(FocusState.Programmatic);
+                }
+
                 try
                 {
                     string modeName = ModeComboBox.SelectedItem != null
@@ -269,20 +288,18 @@ namespace OcrTranslator.Views
                     sw.Stop();
                     Logger.Info("MainWindow", $"OCR完成, 长度={ocrResult?.Length ?? 0}, 耗时={sw.ElapsedMilliseconds}ms");
 
-                    // 显示 OCR 结果（纯文本 + 单独耗时标签）
-                    Vm.OriginalText = string.IsNullOrEmpty(ocrResult) ? "(未检测到有效字符)" : ocrResult;
+                    // 显示 OCR 结果：原文框只放真实内容（为空时由水印提示），占位提示走 InfoBar
+                    Vm.OriginalText = ocrResult ?? string.Empty;
                     Vm.OcrElapsed = $"[OCR耗时: {sw.ElapsedMilliseconds} ms]";
                     Vm.TranslatedText = "";
                     Vm.TranslateElapsed = "";
-                    loadingWin.Close();
-                    _captureWindow = null;
-                    _isCapturing = false;
-                    ForceForeground();
+                    if (string.IsNullOrEmpty(ocrResult))
+                        ShowInfo(InfoBarSeverity.Warning, "未检测到有效字符");
 
-                    // 异步翻译（不阻塞 UI）：结构化结果（银行卡/身份证）不翻译
-                    bool autoTrans = _settings.AutoTranslate;
-                    if (autoTrans && !string.IsNullOrEmpty(ocrResult)
-                        && !ocrResult.StartsWith("[银行卡") && !ocrResult.StartsWith("[身份证"))
+                    RestoreAfterOcr();
+
+                    // 异步翻译（不阻塞 UI）：结构化模式（银行卡/身份证）不翻译，按模式判定而非结果前缀
+                    if (_settings.AutoTranslate && !string.IsNullOrEmpty(ocrResult) && !mode.IsStructured)
                     {
                         Vm.TranslatedText = "翻译中...";
                         Logger.Info("MainWindow", "异步翻译开始...");
@@ -293,16 +310,14 @@ namespace OcrTranslator.Views
                 catch (Exception ex)
                 {
                     Logger.Error("MainWindow", "OCR过程出错", ex);
-                    Vm.OriginalText = "请求失败：";
+                    Vm.OriginalText = string.Empty;
                     Vm.OcrElapsed = "";
-                    Vm.TranslatedText = ex.Message;
+                    Vm.TranslatedText = "";
+                    Vm.TranslateElapsed = "";
+                    ShowInfo(InfoBarSeverity.Error, $"OCR 请求失败：{ex.Message}");
+                    RestoreAfterOcr();
+                    Logger.Info("MainWindow", "主窗口已恢复");
                 }
-
-                loadingWin.Close();
-                _captureWindow = null;
-                _isCapturing = false;
-                ForceForeground();
-                Logger.Info("MainWindow", "主窗口已恢复");
             });
         }
 
@@ -312,6 +327,11 @@ namespace OcrTranslator.Views
         {
             try
             {
+                // 记录翻译目标窗口；若前台已是本应用则不做粘贴守卫（无从判断原目标）
+                IntPtr selfWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+                IntPtr targetWnd = NativeMethods.GetForegroundWindow();
+                bool guardTarget = targetWnd != IntPtr.Zero && targetWnd != selfWnd;
+
                 // 热键触发时焦点已切换到本应用，需恢复原应用焦点
                 this.AppWindow.Hide();
                 await Task.Delay(150);
@@ -324,12 +344,22 @@ namespace OcrTranslator.Views
                 if (string.IsNullOrWhiteSpace(text))
                 {
                     Logger.Warn("MainWindow", "快捷翻译: 无内容");
-                    this.AppWindow.Show();
+                    ForceForeground();
                     return;
                 }
                 string toLang = LanguageDetector.TranslateTarget(text);
                 string translated = await _translator.TranslateAsync(text, toLang);
-                if (string.IsNullOrWhiteSpace(translated)) { this.AppWindow.Show(); return; }
+                if (string.IsNullOrWhiteSpace(translated)) { ForceForeground(); return; }
+
+                // 翻译耗时期间前台已切换 → 放弃原地粘贴（避免覆盖错误窗口），译文保留在剪贴板
+                if (guardTarget && NativeMethods.GetForegroundWindow() != targetWnd)
+                {
+                    _clipboard.SetText(translated);
+                    ForceForeground();
+                    ShowInfo(InfoBarSeverity.Warning, "翻译期间焦点已切换，已取消原地替换，译文已复制到剪贴板");
+                    return;
+                }
+
                 _clipboard.SetText(translated);
                 await Task.Delay(50);
                 _clipboard.SendPaste(); // Ctrl+V
@@ -486,34 +516,38 @@ namespace OcrTranslator.Views
         private void ForceForeground()
         {
             this.AppWindow.Show();
-            this.Activate();
             IntPtr hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
 
+            // 仅最小化时才 SW_RESTORE——无条件调用会把最大化窗口还原成普通大小
+            if (NativeMethods.IsIconic(hWnd)) NativeMethods.ShowWindow(hWnd, NativeMethods.SW_RESTORE);
+
+            this.Activate();
+            NativeMethods.BringWindowToTop(hWnd);
+            if (NativeMethods.GetForegroundWindow() == hWnd) return;
+
+            // 前台锁兜底 1：模拟一次 Alt 按放，使系统认为本线程刚收到输入，SetForegroundWindow 即被允许
+            NativeMethods.keybd_event(NativeMethods.VK_ALT, 0, 0, UIntPtr.Zero);
+            NativeMethods.keybd_event(NativeMethods.VK_ALT, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
+            NativeMethods.SetForegroundWindow(hWnd);
+            if (NativeMethods.GetForegroundWindow() == hWnd) return;
+
+            // 前台锁兜底 2：AttachThreadInput 挂接前台线程输入队列
             IntPtr foregroundWnd = NativeMethods.GetForegroundWindow();
-            // 使用 AttachThreadInput 强制设置前台窗口
             uint foregroundThread = NativeMethods.GetWindowThreadProcessId(foregroundWnd, out _);
             uint currentThread = NativeMethods.GetCurrentThreadId();
-
             if (foregroundThread != currentThread)
             {
                 NativeMethods.AttachThreadInput(foregroundThread, currentThread, true);
                 NativeMethods.SetForegroundWindow(hWnd);
                 NativeMethods.AttachThreadInput(foregroundThread, currentThread, false);
             }
-            else
-            {
-                NativeMethods.SetForegroundWindow(hWnd);
-            }
-
-            NativeMethods.ShowWindow(hWnd, NativeMethods.SW_RESTORE);
-            NativeMethods.BringWindowToTop(hWnd);
         }
 
         // ── 翻译按钮 ──────────────────────────────────────────
 
         private async void TranslateButton_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(Vm.OriginalText) || Vm.OriginalText.StartsWith("("))
+            if (string.IsNullOrWhiteSpace(Vm.OriginalText))
             {
                 ShowInfo(InfoBarSeverity.Warning, "原文为空，请先 OCR 识别或粘贴文本后再翻译");
                 return;
@@ -545,7 +579,7 @@ namespace OcrTranslator.Views
                 int targetIdx = SpeechTargetComboBox != null ? SpeechTargetComboBox.SelectedIndex : 0;
                 string text = targetIdx == 0 ? Vm.OriginalText : Vm.TranslatedText;
                 text = Regex.Replace(text, @"\n\n\[.*?耗时.*?\]", "");
-                if (string.IsNullOrWhiteSpace(text) || text.StartsWith("(") || text.StartsWith("请求失败"))
+                if (string.IsNullOrWhiteSpace(text))
                 {
                     ShowInfo(InfoBarSeverity.Warning, "没有可朗读的文本，请先识别或翻译");
                     return;

@@ -31,14 +31,13 @@ public sealed class BaiduTokenProvider : IBaiduTokenProvider
     private string? _voiceAccessToken;
     private DateTimeOffset _voiceTokenExpireTime = DateTimeOffset.MinValue;
 
-    /// <summary>密钥热更新：变化时清空已缓存 Token 引发重新鉴权。</summary>
+    /// <summary>密钥热更新：任一密钥变化时清空对应缓存 Token 引发重新鉴权（含 SecretKey，否则改密钥要等 29 天过期才生效）。</summary>
     public void UpdateCredentials(string ocrApiKey, string ocrSecretKey, string voiceApiKey, string voiceSecretKey)
     {
-        if (_ocrApiKey != ocrApiKey || _voiceApiKey != voiceApiKey)
-        {
+        if (_ocrApiKey != ocrApiKey || _ocrSecretKey != ocrSecretKey)
             _ocrAccessToken = null;
+        if (_voiceApiKey != voiceApiKey || _voiceSecretKey != voiceSecretKey)
             _voiceAccessToken = null;
-        }
         _ocrApiKey = ocrApiKey;
         _ocrSecretKey = ocrSecretKey;
         _voiceApiKey = voiceApiKey;

@@ -2,7 +2,7 @@
 setlocal
 REM 自动定位 Visual Studio 自带的 MSBuild（用微软官方 vswhere 工具）
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
-for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe"`) do set "MSBUILD=%%i"
+for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe"`) do set "MSBUILD=%%i"
 
 if not defined MSBUILD (
     echo [ERROR] 未找到 Visual Studio。请安装 VS 2022 或更新版本（勾选「.NET 桌面开发」工作负载）。

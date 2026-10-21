@@ -6,7 +6,7 @@ Set-Location $scriptDir
 
 # 自动定位 VS MSBuild
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-$msbuild = (& $vswhere -latest -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1)
+$msbuild = (& $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1)
 if (-not $msbuild) {
     Write-Host "[ERROR] Visual Studio MSBuild not found. Install VS 2022+ with '.NET desktop development'." -ForegroundColor Red
     exit 1

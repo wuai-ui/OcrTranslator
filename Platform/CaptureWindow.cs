@@ -49,6 +49,7 @@ namespace OcrTranslator.Platform
         private int _startX, _startY, _curX, _curY;
         private int _selX, _selY, _selW, _selH;
         private bool _hasSelection;
+        private bool _closed; // 幂等守卫：Confirm/Close/Dispose 只生效一次，防止 Cancelled 重复触发
 
         // 常量
         private const int HANDLE_SIZE = 8;
@@ -353,6 +354,8 @@ namespace OcrTranslator.Platform
             if (_keyboardHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_keyboardHook); _keyboardHook = IntPtr.Zero; }
             // PostMessage延迟销毁（不能在钩子线程直接DestroyWindow）
             N.PostMessage(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero);
+            _hWnd = IntPtr.Zero;
+            _closed = true; // 正常完成路径：后续 Dispose 不再触发 Cancelled（那是取消语义）
             ImageCaptured?.Invoke(cropped);
         }
 
@@ -360,6 +363,8 @@ namespace OcrTranslator.Platform
 
         private void Close()
         {
+            if (_closed) return;
+            _closed = true;
             if (_mouseHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
             if (_keyboardHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_keyboardHook); _keyboardHook = IntPtr.Zero; }
             if (_hWnd != IntPtr.Zero) { N.PostMessage(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero); _hWnd = IntPtr.Zero; }

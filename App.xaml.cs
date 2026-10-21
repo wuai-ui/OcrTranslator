@@ -67,8 +67,8 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
 
-        // 共享 HttpClient（复用连接池，避免各服务各自创建）
-        services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(15) });
+        // 共享 HttpClient（复用连接池，避免各服务各自创建）；30s 覆盖高精度/手写 OCR 与长文翻译
+        services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(30) });
 
         // 基础设施
         services.AddSingleton<SettingsService>();

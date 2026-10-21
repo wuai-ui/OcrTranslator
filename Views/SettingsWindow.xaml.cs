@@ -72,6 +72,9 @@ namespace OcrTranslator.Views
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
             UpdateCaptionColors();
+            // 跟随系统暗色实时变化（System 模式下 RequestedTheme 是 Default，需监听 ActualTheme）
+            if (this.Content is FrameworkElement themeRoot)
+                themeRoot.ActualThemeChanged += (s, e) => UpdateCaptionColors();
 
             if (AppSettings.ContainsKey("SettingsWinW"))
             {
@@ -94,12 +97,8 @@ namespace OcrTranslator.Views
                     _isRecording = false;
                     _recordingTimeoutTimer?.Stop();
                     _recordingTimeoutTimer = null;
-                    UnhookKeyboard();
                 }
-                else
-                {
-                    UnhookKeyboard();
-                }
+                UnhookKeyboard();
             };
 
             LoadSettings();
@@ -396,7 +395,8 @@ namespace OcrTranslator.Views
         {
             if (!AppWindowTitleBar.IsCustomizationSupported()) return;
             var titleBar = this.AppWindow.TitleBar;
-            bool isDark = _theme.Current == AppTheme.Dark;
+            // 用实际主题判断（System 模式下跟随系统暗色，而非只看三态开关）
+            bool isDark = (this.Content as FrameworkElement)?.ActualTheme == ElementTheme.Dark;
             var fg = isDark ? Microsoft.UI.Colors.White : Microsoft.UI.ColorHelper.FromArgb(255, 30, 30, 30);
             titleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
             titleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;

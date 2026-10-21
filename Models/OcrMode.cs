@@ -21,9 +21,10 @@ public enum OcrCategory
 /// <summary>
 /// 一种 OCR 识别模式：显示名 ↔ 百度 API path ↔ 结果类别 ↔ 是否显示位置坐标。
 /// </summary>
-public sealed record OcrMode(string DisplayName, string ApiPath, OcrCategory Category, string Quota = "")
+/// <param name="Structured">结果为键值对/结构化数据（证件、车牌、票据等），无需自动翻译。</param>
+public sealed record OcrMode(string DisplayName, string ApiPath, OcrCategory Category, string Quota = "", bool Structured = false)
 {
-    public bool IsStructured => Category != OcrCategory.General;
+    public bool IsStructured => Structured || Category != OcrCategory.General;
 }
 
 /// <summary>
@@ -42,14 +43,14 @@ public static class OcrModes
         new OcrMode("数字识别",     "numbers",            OcrCategory.General,  "200次/天"),
         new OcrMode("身份证",       "idcard",             OcrCategory.IdCard,   "500次/天"),
         new OcrMode("银行卡",       "bankcard",           OcrCategory.BankCard, "500次/天"),
-        new OcrMode("驾驶证识别",   "driving_license",    OcrCategory.General,  "200次/天"),
-        new OcrMode("行驶证识别",   "vehicle_license",    OcrCategory.General,  "200次/天"),
-        new OcrMode("营业执照识别", "business_license",   OcrCategory.General,  "200次/天"),
-        new OcrMode("车牌识别",     "license_plate",      OcrCategory.General,  "200次/天"),
-        new OcrMode("通用票据识别", "receipt",            OcrCategory.General,  "200次/天"),
-        new OcrMode("增值税发票识别","vat_invoice",       OcrCategory.General,  "500次/天"),
-        new OcrMode("火车票识别",   "train_ticket",       OcrCategory.General,  "50次/天"),
-        new OcrMode("出租车票识别", "taxi_ticket",        OcrCategory.General,  "50次/天"),
+        new OcrMode("驾驶证识别",   "driving_license",    OcrCategory.General,  "200次/天", Structured: true),
+        new OcrMode("行驶证识别",   "vehicle_license",    OcrCategory.General,  "200次/天", Structured: true),
+        new OcrMode("营业执照识别", "business_license",   OcrCategory.General,  "200次/天", Structured: true),
+        new OcrMode("车牌识别",     "license_plate",      OcrCategory.General,  "200次/天", Structured: true),
+        new OcrMode("通用票据识别", "receipt",            OcrCategory.General,  "200次/天", Structured: true),
+        new OcrMode("增值税发票识别","vat_invoice",       OcrCategory.General,  "500次/天", Structured: true),
+        new OcrMode("火车票识别",   "train_ticket",       OcrCategory.General,  "50次/天", Structured: true),
+        new OcrMode("出租车票识别", "taxi_ticket",        OcrCategory.General,  "50次/天", Structured: true),
     };
 
     /// <summary>按显示名查找；找不到时回退到「通用-标准」。</summary>

@@ -30,6 +30,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>翻译译文（只读显示）。</summary>
     [ObservableProperty] private string _translatedText = string.Empty;
 
+    /// <summary>翻译失败通知（错误消息走 View 层 InfoBar，不写入译文框）。</summary>
+    public event Action<string>? TranslateFailed;
+
     /// <summary>OCR 耗时标签。</summary>
     [ObservableProperty] private string _ocrElapsed = string.Empty;
 
@@ -57,7 +60,9 @@ public partial class MainViewModel : ObservableObject
 
     private async Task TranslateCoreAsync(string text)
     {
-        if (string.IsNullOrWhiteSpace(text) || text.StartsWith("(")) return;
+        // 守卫只判空：占位符/错误信息不再写入文本框（走 InfoBar），
+        // 真实内容（含括号开头）一律允许翻译
+        if (string.IsNullOrWhiteSpace(text)) return;
         TranslatedText = "翻译中...";
         TranslateElapsed = string.Empty;
         try
@@ -66,13 +71,16 @@ public partial class MainViewModel : ObservableObject
             var sw = Stopwatch.StartNew();
             string trans = await _translator.TranslateAsync(text, toLang);
             sw.Stop();
-            TranslatedText = string.IsNullOrEmpty(trans) ? "(无翻译结果)" : trans;
+            TranslatedText = trans ?? string.Empty;
             TranslateElapsed = $"[翻译耗时: {sw.ElapsedMilliseconds} ms]";
+            if (string.IsNullOrEmpty(trans))
+                TranslateFailed?.Invoke("无翻译结果");
         }
         catch (Exception ex)
         {
-            TranslatedText = $"翻译失败：{ex.Message}";
+            TranslatedText = string.Empty;
             TranslateElapsed = string.Empty;
+            TranslateFailed?.Invoke(ex.Message);
         }
     }
 }

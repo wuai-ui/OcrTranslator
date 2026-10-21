@@ -48,12 +48,14 @@ public sealed class BaiduTranslator : ITranslator
     }
 
     /// <summary>按语言分段：将文本拆成（文本, 是否已是目标语言）的列表。</summary>
+    /// <remarks>标点/数字不参与切分：跟随当前段、不独立成段（纯标点开头并入首个语言段，
+    /// 避免生成微型段落各发一次翻译请求浪费配额）。</remarks>
     private static List<(string text, bool isTargetLang)> SplitByLanguage(string text, string toLang)
     {
         var result = new List<(string text, bool isTargetLang)>();
         bool isChineseTarget = toLang == "zh";
         int segStart = 0;
-        int currentType = 0; // 0=unknown, 1=chinese, 2=english
+        int currentType = 0; // 0=unknown(尚无语言锚点), 1=chinese, 2=english
 
         for (int i = 0; i < text.Length; i++)
         {
@@ -61,11 +63,11 @@ public sealed class BaiduTranslator : ITranslator
             int charType;
             if (c >= 0x4e00 && c <= 0x9fa5) charType = 1;
             else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) charType = 2;
-            else charType = currentType;
+            else charType = 0;
 
-            if (currentType == 0) currentType = charType;
-
-            if (charType != currentType && charType != 0)
+            if (charType == 0) continue;                       // 标点/数字/空白：不切分
+            if (currentType == 0) { currentType = charType; continue; } // 首个语言字符锚定当前段
+            if (charType != currentType)                       // 语言切换：在此切段
             {
                 string seg = text.Substring(segStart, i - segStart);
                 if (!string.IsNullOrWhiteSpace(seg))
@@ -95,9 +97,18 @@ public sealed class BaiduTranslator : ITranslator
         string salt = Random.Shared.Next(32768, 65536).ToString();
         string signStr = appId + text + salt + secretKey;
         string sign = GetMd5Hash(signStr);
-        string url = $"https://fanyi-api.baidu.com/api/trans/vip/translate?q={Uri.EscapeDataString(text)}&from={fromLang}&to={toLang}&appid={appId}&salt={salt}&sign={sign}";
 
-        var response = await _client.GetAsync(url, ct);
+        // POST 表单提交（长文本放 URL 会超浏览器/网关长度限制，百度官方要求 q 较长时用 POST）
+        var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["q"] = text,
+            ["from"] = fromLang,
+            ["to"] = toLang,
+            ["appid"] = appId,
+            ["salt"] = salt,
+            ["sign"] = sign,
+        });
+        var response = await _client.PostAsync("https://fanyi-api.baidu.com/api/trans/vip/translate", content, ct);
         response.EnsureSuccessStatusCode();
         var jsonStr = await response.Content.ReadAsStringAsync(ct);
 

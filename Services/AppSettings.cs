@@ -55,18 +55,21 @@ public static class AppSettings
     private static void Save()
     {
         if (_batchDepth > 0) return; // 批量模式下延迟写盘
-        try
+        lock (_lock) // 与 Set 的变更互斥，序列化期间 _cache 不被并发修改
         {
-            if (!Directory.Exists(SettingsDir))
-                Directory.CreateDirectory(SettingsDir);
+            try
+            {
+                if (!Directory.Exists(SettingsDir))
+                    Directory.CreateDirectory(SettingsDir);
 
-            var options = new JsonSerializerOptions { WriteIndented = true };
-            var json = JsonSerializer.Serialize(_cache, options);
-            File.WriteAllText(SettingsPath, json);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error("AppSettings", $"配置文件写入失败: {ex.Message}");
+                var options = new JsonSerializerOptions { WriteIndented = true };
+                var json = JsonSerializer.Serialize(_cache, options);
+                File.WriteAllText(SettingsPath, json);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("AppSettings", $"配置文件写入失败: {ex.Message}");
+            }
         }
     }
 
@@ -106,23 +109,32 @@ public static class AppSettings
 
     public static void Set(string key, string? value)
     {
-        var dict = Load();
-        dict[key] = JsonSerializer.SerializeToElement(value);
-        Save();
+        lock (_lock)
+        {
+            var dict = Load();
+            dict[key] = JsonSerializer.SerializeToElement(value);
+            Save();
+        }
     }
 
     public static void Set(string key, bool value)
     {
-        var dict = Load();
-        dict[key] = JsonSerializer.SerializeToElement(value);
-        Save();
+        lock (_lock)
+        {
+            var dict = Load();
+            dict[key] = JsonSerializer.SerializeToElement(value);
+            Save();
+        }
     }
 
     public static void Set(string key, int value)
     {
-        var dict = Load();
-        dict[key] = JsonSerializer.SerializeToElement(value);
-        Save();
+        lock (_lock)
+        {
+            var dict = Load();
+            dict[key] = JsonSerializer.SerializeToElement(value);
+            Save();
+        }
     }
 
     public static bool ContainsKey(string key)
