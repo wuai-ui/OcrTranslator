@@ -17,6 +17,10 @@ public sealed class SettingsService
     // ── 翻译行为 ──────────────────────────────────────────────
     public bool AutoTranslate { get => AppSettings.GetBool("AutoTranslate", true); set => AppSettings.Set("AutoTranslate", value); }
 
+    // ── OCR 行为 ──────────────────────────────────────────────
+    /// <summary>OCR 完成后聚焦原文框（便于立即 Ctrl+C）；默认关闭，焦点落不可见焦点池，无光标。</summary>
+    public bool OcrFocusOriginal { get => AppSettings.GetBool("OcrFocusOriginal", false); set => AppSettings.Set("OcrFocusOriginal", value); }
+
     // ── 热键 ─────────────────────────────────────────────────
     public string OcrHotkey { get => AppSettings.GetString("OcrHotkey", "Shift+S") ?? "Shift+S"; set => AppSettings.Set("OcrHotkey", value); }
     public string TranslateHotkey { get => AppSettings.GetString("TranslateHotkey", "Shift+F") ?? "Shift+F"; set => AppSettings.Set("TranslateHotkey", value); }

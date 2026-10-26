@@ -271,7 +271,14 @@ namespace OcrTranslator.Views
                     _captureWindow = null;
                     cw?.Dispose(); // 释放截图窗口的 GDI 位图
                     _isCapturing = false;
-                    OriginalTextBox?.Focus(FocusState.Programmatic);
+
+                    // 焦点策略：Windows 前台窗口必有一个焦点元素。
+                    // 默认引到不可见焦点池（窗口置前但无光标、不会误输入）；
+                    // 开启设置后聚焦原文框，便于立即 Ctrl+A / Ctrl+C。
+                    if (_settings.OcrFocusOriginal)
+                        OriginalTextBox?.Focus(FocusState.Programmatic);
+                    else
+                        FocusSink?.Focus(FocusState.Programmatic);
                 }
 
                 try

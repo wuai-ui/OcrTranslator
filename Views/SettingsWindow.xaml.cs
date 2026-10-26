@@ -132,6 +132,7 @@ namespace OcrTranslator.Views
             TransSecretKeyBox.Text = _settings.TransSecretKey;
 
             AutoTranslateSwitch.IsOn = _settings.AutoTranslate;
+            OcrFocusSwitch.IsOn = _settings.OcrFocusOriginal;
 
             // 主题单选
             _isLoading = true;
@@ -638,6 +639,7 @@ namespace OcrTranslator.Views
             _settings.TransSecretKey = TransSecretKeyBox.Text;
 
             _settings.AutoTranslate = AutoTranslateSwitch.IsOn;
+            _settings.OcrFocusOriginal = OcrFocusSwitch.IsOn;
 
             // 保存默认 OCR 模式
             if (DefaultOcrModeComboBox.SelectedItem is ComboBoxItem selectedMode)

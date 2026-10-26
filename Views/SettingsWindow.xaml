@@ -63,6 +63,8 @@
                             <TextBlock Text="翻译行为" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}"/>
                             <ToggleSwitch x:Name="AutoTranslateSwitch" Header="OCR 识别后自动翻译" OnContent="开启" OffContent="关闭"/>
                             <TextBlock Text="关闭后，OCR 识别结果不会自动翻译，需手动点击翻译按钮或使用快捷翻译" FontSize="12" Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap"/>
+                            <ToggleSwitch x:Name="OcrFocusSwitch" Header="OCR 完成后聚焦原文框" OnContent="开启" OffContent="关闭"/>
+                            <TextBlock Text="开启后识别完成光标落在原文框，可立即 Ctrl+A / Ctrl+C；关闭（默认）则无任何光标，需要复制时点击文本框即可" FontSize="12" Foreground="{ThemeResource TextTertiaryBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
 
                         <StackPanel Spacing="8">

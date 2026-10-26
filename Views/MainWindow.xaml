@@ -190,5 +190,10 @@
         <!-- 状态提示横幅（非侵入，自动消失，不覆盖译文） -->
         <InfoBar x:Name="StatusInfoBar" Grid.Row="3" Margin="8,0,8,8"
                  IsOpen="False" IsClosable="True" CornerRadius="6"/>
+
+        <!-- 焦点池：OCR 完成后接收键盘焦点（Windows 前台窗口必有一个焦点元素，
+             引到这里则窗口置前但不显示光标、不会误输入；置于末尾不干扰 Tab 导航） -->
+        <ContentControl x:Name="FocusSink" Grid.Row="0" IsTabStop="True"
+                        Width="0" Height="0" Opacity="0" IsHitTestVisible="False"/>
     </Grid>
 </Window>
