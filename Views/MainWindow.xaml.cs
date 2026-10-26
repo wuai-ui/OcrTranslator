@@ -530,16 +530,32 @@ namespace OcrTranslator.Views
 
             this.Activate();
             NativeMethods.BringWindowToTop(hWnd);
+
+            IntPtr foregroundWnd = NativeMethods.GetForegroundWindow();
+            if (foregroundWnd == hWnd) return;
+
+            // 前台是本进程窗口（如 OCR 的 Loading 弹窗）时切换必被系统允许：
+            // 直接 SetForegroundWindow 即可。此时若注入 Alt 键，Windows 会认为
+            // 标题栏进入菜单键盘模式，关闭按钮 X 卡在高亮态直到鼠标划过——勿走模拟键。
+            NativeMethods.GetWindowThreadProcessId(foregroundWnd, out uint fgPid);
+            if (foregroundWnd == IntPtr.Zero || fgPid == (uint)Environment.ProcessId)
+            {
+                NativeMethods.SetForegroundWindow(hWnd);
+                return;
+            }
+
+            // 前台属于其他进程（识别期间用户点击了别的窗口）：先试直接切换
+            NativeMethods.SetForegroundWindow(hWnd);
             if (NativeMethods.GetForegroundWindow() == hWnd) return;
 
-            // 前台锁兜底 1：模拟一次 Alt 按放，使系统认为本线程刚收到输入，SetForegroundWindow 即被允许
+            // 前台锁兜底 1：模拟一次 Alt 按放，使系统认为本线程刚收到输入
             NativeMethods.keybd_event(NativeMethods.VK_ALT, 0, 0, UIntPtr.Zero);
             NativeMethods.keybd_event(NativeMethods.VK_ALT, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
             NativeMethods.SetForegroundWindow(hWnd);
             if (NativeMethods.GetForegroundWindow() == hWnd) return;
 
             // 前台锁兜底 2：AttachThreadInput 挂接前台线程输入队列
-            IntPtr foregroundWnd = NativeMethods.GetForegroundWindow();
+            foregroundWnd = NativeMethods.GetForegroundWindow();
             uint foregroundThread = NativeMethods.GetWindowThreadProcessId(foregroundWnd, out _);
             uint currentThread = NativeMethods.GetCurrentThreadId();
             if (foregroundThread != currentThread)
