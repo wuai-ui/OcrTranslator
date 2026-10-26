@@ -314,13 +314,13 @@ v4 首次启动为空配置，需重新填 API 密钥。两者可共存。
 
 ## 十一、后续迭代记录（v4.0 交付后）
 
-### 11.1 GitHub 仓库部署
-- 仓库：https://github.com/wuai-ui/OcrTranslator（SSH ed25519 认证）
+### 11.1 仓库部署
+- 项目仓库：暂不公开（原 GitHub 仓库已随账号停用，未在其他平台登记）
 - v4 独立 git 仓库（`.gitignore` 排除 bin/obj/.vs），73 个干净源码文件
-- git 身份修正：本机原配置 `wanlonglong@cet-electric.com`（上一使用者遗留）→ 改为 `wuai-ui <1258392094@qq.com>`，`amend --reset-author` + force push
+- git 身份修正：本机原配置 `wanlonglong@cet-electric.com`（上一使用者遗留）→ 改为 `wuai-ui <1258392094@qq.com>`，`amend --reset-author`
 
 ### 11.2 API KEY 安全验证
-- v3 `BaiduApi.cs` 硬编码密钥（`20211015000973706` / `NXtiSqwS3KaB6`）→ v4 **彻底清除**
+- v3 `BaiduApi.cs` 曾硬编码百度 OCR 密钥（值已脱敏，不再记录）→ v4 **彻底清除**
 - KEY 只存 `%LOCALAPPDATA%\GeekOCR_v4\settings.json`（项目目录外，物理上不进 git）
 - 四重验证：源码无硬编码 ✓ / 仓库无 settings.json ✓ / launchSettings.json 无 KEY ✓ / .gitignore 排除 ✓
 
@@ -351,4 +351,4 @@ v4 首次启动为空配置，需重新填 API 密钥。两者可共存。
 
 ---
 
-*最后更新：2026-06-23 · 极客 OCR v4.0 · github.com/wuai-ui/OcrTranslator*
+*最后更新：2026-06-23 · 极客 OCR v4.0 · by.ACCE*
