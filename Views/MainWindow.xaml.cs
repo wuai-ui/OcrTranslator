@@ -118,6 +118,15 @@ namespace OcrTranslator.Views
                 };
                 settingsAccel.Invoked += SettingsAccelerator_Invoked;
                 accelRoot.KeyboardAccelerators.Add(settingsAccel);
+
+                // Ctrl+Enter：翻译当前原文
+                var translateAccel = new KeyboardAccelerator
+                {
+                    Key = Windows.System.VirtualKey.Enter,
+                    Modifiers = Windows.System.VirtualKeyModifiers.Control
+                };
+                translateAccel.Invoked += TranslateAccelerator_Invoked;
+                accelRoot.KeyboardAccelerators.Add(translateAccel);
             }
 
             // Mica 云母材质背景
@@ -614,6 +623,18 @@ namespace OcrTranslator.Views
         // ── 翻译按钮 ──────────────────────────────────────────
 
         private async void TranslateButton_Click(object sender, RoutedEventArgs e)
+        {
+            await TranslateCurrentAsync();
+        }
+
+        /// <summary>Ctrl+Enter：翻译当前原文。</summary>
+        private async void TranslateAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            args.Handled = true;
+            await TranslateCurrentAsync();
+        }
+
+        private async System.Threading.Tasks.Task TranslateCurrentAsync()
         {
             if (string.IsNullOrWhiteSpace(Vm.OriginalText))
             {
