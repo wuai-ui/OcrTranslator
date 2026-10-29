@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using Windows.Graphics;
 using OcrTranslator.Models;
 using OcrTranslator.Services;
+using OcrTranslator.ViewModels;
 
 namespace OcrTranslator.Views
 {
@@ -18,6 +19,9 @@ namespace OcrTranslator.Views
         private readonly SettingsService _settings;
         private readonly StartupService _startup;
         private readonly ThemeService _theme;
+
+        /// <summary>设置页数据（模式/字体开关、字体搜索）。</summary>
+        public SettingsViewModel Vm { get; }
 
         // 缓存系统字体列表（避免每次打开设置页都调用系统 API）
 #nullable enable
@@ -73,6 +77,7 @@ namespace OcrTranslator.Views
             _settings = App.Services.GetService<SettingsService>();
             _startup = App.Services.GetService<StartupService>();
             _theme = App.Services.GetService<ThemeService>();
+            Vm = new SettingsViewModel();
 
             InitializeComponent();
 
@@ -141,11 +146,11 @@ namespace OcrTranslator.Views
         private void LoadSettings()
         {
             OcrApiKeyBox.Text = _settings.OcrApiKey;
-            OcrSecretKeyBox.Text = _settings.OcrSecretKey;
+            OcrSecretKeyBox.Password = _settings.OcrSecretKey;
             VoiceApiKeyBox.Text = _settings.VoiceApiKey;
-            VoiceSecretKeyBox.Text = _settings.VoiceSecretKey;
+            VoiceSecretKeyBox.Password = _settings.VoiceSecretKey;
             TransAppIdBox.Text = _settings.TransAppId;
-            TransSecretKeyBox.Text = _settings.TransSecretKey;
+            TransSecretKeyBox.Password = _settings.TransSecretKey;
 
             AutoTranslateSwitch.IsOn = _settings.AutoTranslate;
             OcrFocusSwitch.IsOn = _settings.OcrFocusOriginal;
@@ -154,9 +159,6 @@ namespace OcrTranslator.Views
             _isLoading = true;
             ThemeRadio.SelectedIndex = (int)_theme.Current;
             _isLoading = false;
-
-            // OCR 模式列表（表格形式：分类/模式/API/调用量/Toggle）
-            PopulateOcrModeTable(OcrModesContainer);
 
             // 默认 OCR 模式下拉框
             DefaultOcrModeComboBox.Items.Clear();
@@ -171,8 +173,8 @@ namespace OcrTranslator.Views
             }
             if (DefaultOcrModeComboBox.Items.Count > 0) DefaultOcrModeComboBox.SelectedIndex = defaultModeIdx;
 
-            // 字体列表（表格形式）
-            PopulateFontTable(FontsContainer);
+            // 模式与字体开关（虚拟化列表，避免一次性创建 175 个控件）
+            Vm.Load(_settings, GetCachedFontNames());
 
             // 快捷键
             _currentOcrHotkey = _settings.OcrHotkey;
@@ -184,214 +186,9 @@ namespace OcrTranslator.Views
             StartupSwitch.IsOn = _startup.IsEnabled();
         }
 
-        private void PopulateMultiColumnToggles(StackPanel container, IList<string> items, string kind, int columns, IDictionary<string, string> quotas = null)
+        private void FontSearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            for (int i = 0; i < items.Count; i += columns)
-            {
-                var rowGrid = new Grid { ColumnSpacing = 16 };
-                for (int c = 0; c < columns; c++)
-                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-                for (int c = 0; c < columns && i + c < items.Count; c++)
-                {
-                    string name = items[i + c];
-                    bool shown = kind == "mode" ? _settings.IsModeShown(name) : _settings.IsFontShown(name);
-                    string quota = quotas != null && quotas.TryGetValue(name, out var q) ? q : null;
-                    var toggle = new ToggleSwitch
-                    {
-                        Header = quota != null ? $"{name}  —  调用量：{quota}" : name,
-                        IsOn = shown,
-                        OnContent = "显示",
-                        OffContent = "隐藏",
-                        MinWidth = 140,
-                        HorizontalAlignment = HorizontalAlignment.Stretch,
-                    };
-                    toggle.Tag = kind; // 标记类型用于保存
-                    Grid.SetColumn(toggle, c);
-                    rowGrid.Children.Add(toggle);
-                }
-                container.Children.Add(rowGrid);
-            }
-        }
-
-        // ── 字体配置表格（与 OCR 表格同风格：表头+交替背景+边框包裹+行高缩小） ──
-        private void PopulateFontTable(StackPanel container)
-        {
-            container.Children.Clear();
-            var tablePanel = new StackPanel();
-
-            // 表头
-            tablePanel.Children.Add(CreateFontTableRow("字体名称", "显隐", isHeader: true));
-
-            // 数据行（使用缓存的字体列表）
-            var fonts = GetCachedFontNames();
-
-            for (int i = 0; i < fonts.Count; i++)
-                tablePanel.Children.Add(CreateFontTableRow(fonts[i], null, false, i % 2 == 1, fonts[i]));
-
-            // 左右边框包裹
-            container.Children.Add(new Border
-            {
-                BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBorderBrush"],
-                BorderThickness = new Thickness(1, 0, 1, 0),
-                CornerRadius = new CornerRadius(8),
-                Child = tablePanel,
-            });
-        }
-
-        private Grid CreateFontTableRow(string c1, string c2, bool isHeader, bool isOdd = false, string tag = null)
-        {
-            var grid = new Grid { Margin = new Thickness(0, 0, 0, 0) };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
-            if (isHeader)
-            {
-                grid.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SubtleControlBrush"];
-                grid.BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBorderBrush"];
-                grid.BorderThickness = new Thickness(0, 0, 0, 1);
-                AddFontTextCell(grid, 0, c1, true);
-                AddFontTextCell(grid, 1, c2, true);
-            }
-            else
-            {
-                if (isOdd) grid.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SubtleControlBrush"];
-                AddFontTextCell(grid, 0, c1, false);
-                var toggle = new ToggleSwitch { IsOn = _settings.IsFontShown(c1), OnContent = "", OffContent = "", MinWidth = 50, Tag = tag, VerticalAlignment = VerticalAlignment.Center, MinHeight = 0 };
-                Grid.SetColumn(toggle, 1); grid.Children.Add(toggle);
-            }
-            return grid;
-        }
-
-        private void AddFontTextCell(Grid grid, int col, string text, bool isHeader)
-        {
-            var tb = new TextBlock
-            {
-                Text = text,
-                FontWeight = isHeader ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
-                FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(6, 3, 6, 3),
-                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[isHeader ? "TextSecondaryBrush" : "TextPrimaryBrush"],
-            };
-            Grid.SetColumn(tb, col); grid.Children.Add(tb);
-        }
-
-        // ── OCR 模式表格布局（分类/模式/API Path/调用量/Toggle） ──────────
-        private void PopulateOcrModeTable(StackPanel container)
-        {
-            container.Children.Clear();
-            var tablePanel = new StackPanel();
-
-            var groups = new (string label, string[] modes)[]
-            {
-                ("通用", new[] { "通用-标准", "通用-含位置", "高精-标准", "高精-含位置", "网络图", "手写识别", "数字识别" }),
-                ("证件", new[] { "身份证", "银行卡", "驾驶证识别", "行驶证识别", "营业执照识别", "车牌识别" }),
-                ("票据", new[] { "通用票据识别", "增值税发票识别", "火车票识别", "出租车票识别" }),
-            };
-
-            // 表头
-            tablePanel.Children.Add(CreateOcrTableRow("分类", "模式", "API Path", "调用量", "显隐", isHeader: true));
-
-            // 数据行
-            int rowIdx = 0;
-            foreach (var (label, modes) in groups)
-            {
-                for (int i = 0; i < modes.Length; i++)
-                {
-                    var mode = OcrTranslator.Models.OcrModes.All.FirstOrDefault(m => m.DisplayName == modes[i]);
-                    if (mode == null) continue;
-                    tablePanel.Children.Add(CreateOcrModeRow(i == 0 ? label : "", mode, rowIdx % 2 == 1));
-                    rowIdx++;
-                }
-            }
-            // 左右边框包裹
-            container.Children.Add(new Border
-            {
-                BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBorderBrush"],
-                BorderThickness = new Thickness(1, 0, 1, 0),
-                CornerRadius = new CornerRadius(8),
-                Child = tablePanel,
-            });
-        }
-
-        private Grid CreateOcrTableRow(string c1, string c2, string c3, string c4, string c5, bool isHeader)
-        {
-            var grid = new Grid { Margin = new Thickness(0, 1, 0, 1) };
-            if (isHeader)
-            {
-                grid.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SubtleControlBrush"];
-                grid.BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBorderBrush"];
-                grid.BorderThickness = new Thickness(0, 0, 0, 1);
-            }
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(55) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
-            var fw = isHeader ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-            AddOcrTextCell(grid, 0, c1, fw);
-            AddOcrTextCell(grid, 1, c2, fw);
-            AddOcrTextCell(grid, 2, c3, fw);
-            AddOcrTextCell(grid, 3, c4, fw);
-            if (isHeader) AddOcrTextCell(grid, 4, c5, fw);
-            return grid;
-        }
-
-        private Grid CreateOcrModeRow(string category, OcrTranslator.Models.OcrMode mode, bool isOdd = false)
-        {
-            var grid = new Grid { Margin = new Thickness(0, 1, 0, 1) };
-            if (isOdd)
-                grid.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SubtleControlBrush"];
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(55) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
-            if (!string.IsNullOrEmpty(category))
-                AddOcrTextCell(grid, 0, category, Microsoft.UI.Text.FontWeights.SemiBold);
-            AddOcrTextCell(grid, 1, mode.DisplayName, Microsoft.UI.Text.FontWeights.Normal);
-            AddOcrTextCell(grid, 2, mode.ApiPath, Microsoft.UI.Text.FontWeights.Normal);
-            AddOcrTextCell(grid, 3, mode.Quota, Microsoft.UI.Text.FontWeights.Normal);
-            var toggle = new ToggleSwitch { IsOn = _settings.IsModeShown(mode.DisplayName), OnContent = "", OffContent = "", MinWidth = 50, Tag = mode.DisplayName, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(toggle, 4);
-            grid.Children.Add(toggle);
-            return grid;
-        }
-
-        private void AddOcrTextCell(Grid grid, int col, string text, Windows.UI.Text.FontWeight fw)
-        {
-            var tb = new TextBlock
-            {
-                Text = text, FontWeight = fw, FontSize = 12,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 6, 6, 6),
-                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextPrimaryBrush"],
-            };
-            Grid.SetColumn(tb, col);
-            grid.Children.Add(tb);
-        }
-
-        private void SaveToggleSettings(StackPanel container, string kind)
-        {
-            AppSettings.BeginBatch(); // 自保护：无论调用方是否包了批量，都不会频繁写盘
-            try
-            {
-                foreach (UIElement elem in container.Children)
-                {
-                    if (elem is Grid rowGrid)
-                    {
-                        foreach (UIElement child in rowGrid.Children)
-                        {
-                            if (child is ToggleSwitch toggle)
-                            {
-                                string name = toggle.Tag as string ?? toggle.Header as string;
-                                if (name == null) continue;
-                                if (kind == "mode") _settings.SetModeShown(name, toggle.IsOn);
-                                else _settings.SetFontShown(name, toggle.IsOn);
-                            }
-                        }
-                    }
-                }
-            }
-            finally { AppSettings.EndBatch(); }
+            Vm.ApplyFontFilter();
         }
 
         private void ThemeRadio_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -648,11 +445,11 @@ namespace OcrTranslator.Views
             AppSettings.BeginBatch(); // 批量模式：避免大量 Set 频繁写盘导致卡顿
 
             _settings.OcrApiKey = OcrApiKeyBox.Text;
-            _settings.OcrSecretKey = OcrSecretKeyBox.Text;
+            _settings.OcrSecretKey = OcrSecretKeyBox.Password;
             _settings.VoiceApiKey = VoiceApiKeyBox.Text;
-            _settings.VoiceSecretKey = VoiceSecretKeyBox.Text;
+            _settings.VoiceSecretKey = VoiceSecretKeyBox.Password;
             _settings.TransAppId = TransAppIdBox.Text;
-            _settings.TransSecretKey = TransSecretKeyBox.Text;
+            _settings.TransSecretKey = TransSecretKeyBox.Password;
 
             _settings.AutoTranslate = AutoTranslateSwitch.IsOn;
             _settings.OcrFocusOriginal = OcrFocusSwitch.IsOn;
@@ -661,8 +458,7 @@ namespace OcrTranslator.Views
             if (DefaultOcrModeComboBox.SelectedItem is ComboBoxItem selectedMode)
                 _settings.DefaultOcrMode = selectedMode.Content.ToString();
 
-            SaveToggleSettings(OcrModesContainer, "mode");
-            SaveToggleSettings(FontsContainer, "font");
+            Vm.SaveToggles(_settings);
 
             _settings.OcrHotkey = _currentOcrHotkey;
             _settings.TranslateHotkey = _currentTranslateHotkey;
@@ -672,6 +468,5 @@ namespace OcrTranslator.Views
             Logger.Info("Settings", "设置保存完成");
             this.Close();
         }
-
     }
 }

@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using OcrTranslator.Abstractions;
 using OcrTranslator.Models;
@@ -106,6 +107,18 @@ namespace OcrTranslator.Views
 
             this.InitializeComponent();
             this.Bindings.Update();
+
+            // Ctrl+, 打开控制中心（VirtualKey 无 OemComma 名称，用键码 188 强转）
+            if (this.Content is FrameworkElement accelRoot)
+            {
+                var settingsAccel = new KeyboardAccelerator
+                {
+                    Key = (Windows.System.VirtualKey)188,
+                    Modifiers = Windows.System.VirtualKeyModifiers.Control
+                };
+                settingsAccel.Invoked += SettingsAccelerator_Invoked;
+                accelRoot.KeyboardAccelerators.Add(settingsAccel);
+            }
 
             // Mica 云母材质背景
             SystemBackdrop = new MicaBackdrop();
@@ -472,6 +485,13 @@ namespace OcrTranslator.Views
         }
 
         private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();
+
+        /// <summary>Ctrl+, 打开控制中心。</summary>
+        private void SettingsAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            args.Handled = true;
+            DispatcherQueue.TryEnqueue(OpenSettingsWindow);
+        }
 
         private void OpenSettingsWindow()
         {

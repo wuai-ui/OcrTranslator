@@ -127,7 +127,8 @@
                     </Button>
                     <Button x:Name="SettingsButton" MinWidth="64" Style="{StaticResource ToolbarButton}"
                             Background="{ThemeResource AccentSubtleBrush}" BorderBrush="{ThemeResource AccentSubtleBorderBrush}"
-                            Click="SettingsButton_Click" ToolTipService.ToolTip="设置">
+                            Click="SettingsButton_Click" ToolTipService.ToolTip="设置"
+                            AutomationProperties.AutomationId="SettingsButton" AutomationProperties.Name="设置">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <FontIcon Glyph="&#xE713;" FontSize="13" Foreground="{ThemeResource AccentBrush}"/>
                             <TextBlock Text="设置" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource AccentBrush}"/>
