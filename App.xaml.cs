@@ -29,6 +29,21 @@ public partial class App : Application
         Logger.Info("App", $"日志目录: {Logger.GetLogDirectory()}");
         Logger.Info("App", "========================================");
 
+        // 单实例：第二个实例启动时转发激活，唤出已有主窗口
+        try
+        {
+            Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().Activated += (s, e) =>
+            {
+                Logger.Info("App", "收到第二实例激活请求，唤出主窗口");
+                Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
+                    ?.TryEnqueue(() => MainWindowInstance?.BringToFront());
+            };
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("App", $"订阅单实例激活事件失败: {ex.Message}");
+        }
+
         // 捕获所有未处理异常并写入日志
         this.UnhandledException += (s, e) =>
         {

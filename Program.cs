@@ -59,7 +59,25 @@ public static class Program
                 return;
             }
 
-            // Step 3: 启动 WinUI 应用
+            // Step 3: 单实例保护（第二个实例把激活转发给已有实例后退出）
+            try
+            {
+                var currentInstance = Microsoft.Windows.AppLifecycle.AppInstance.FindOrRegisterForKey("OcrTranslator.Main");
+                if (!currentInstance.IsCurrent)
+                {
+                    Logger.Info("Program", "检测到已运行实例，转发激活后退出");
+                    currentInstance.RedirectActivationToAsync(currentInstance.GetActivatedEventArgs()).AsTask().Wait(3000);
+                    return;
+                }
+                Logger.Info("Program", "单实例键已获取: OcrTranslator.Main");
+            }
+            catch (Exception ex)
+            {
+                // 单实例能力不可用时不影响主流程
+                Logger.Warn("Program", $"单实例初始化失败，继续启动: {ex.Message}");
+            }
+
+            // Step 4: 启动 WinUI 应用
             Application.Start((p) =>
             {
                 try

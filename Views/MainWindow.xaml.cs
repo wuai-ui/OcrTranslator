@@ -537,6 +537,14 @@ namespace OcrTranslator.Views
             SaveComboBoxState();
         }
 
+        /// <summary>第二实例启动时唤出主窗口（含托盘隐藏状态）。</summary>
+        public void BringToFront()
+        {
+            ForceForeground();
+            if (_settings.OcrFocusOriginal) OriginalTextBox?.Focus(FocusState.Programmatic);
+            else FocusSink?.Focus(FocusState.Programmatic);
+        }
+
         private void ForceForeground()
         {
             this.AppWindow.Show();
