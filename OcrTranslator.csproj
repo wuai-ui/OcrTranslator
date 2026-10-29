@@ -8,9 +8,9 @@
         <ApplicationTitle>凝光 OCR - 旗舰版</ApplicationTitle>
         <ApplicationIcon>Assets\app.ico</ApplicationIcon>
         <!-- 版本号（exe 文件属性 / 安装信息 / 关于页统一） -->
-        <Version>5.3.1</Version>
-        <AssemblyVersion>5.3.1.0</AssemblyVersion>
-        <FileVersion>5.3.1.0</FileVersion>
+        <Version>5.3.2</Version>
+        <AssemblyVersion>5.3.2.0</AssemblyVersion>
+        <FileVersion>5.3.2.0</FileVersion>
         <Product>凝光 OCR</Product>
         <Company>by.ACCE</Company>
         <Platforms>x86;x64;ARM64</Platforms>

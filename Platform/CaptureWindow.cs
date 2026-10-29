@@ -84,9 +84,13 @@ namespace OcrTranslator.Platform
 
         public void Show()
         {
-            _hBitmap = PngToHBitmap(_screenBytes, _screenW, _screenH);
-            _hBitmapOrig = DupBitmap(_hBitmap, _screenW, _screenH);
-            _hBitmapDark = MakeDarkBitmap(_hBitmap, _screenW, _screenH, DARK_ALPHA);
+            IntPtr source = PngToHBitmap(_screenBytes, _screenW, _screenH);
+            _hBitmapOrig = DupBitmap(source, _screenW, _screenH);
+            _hBitmapDark = MakeDarkBitmap(source, _screenW, _screenH, DARK_ALPHA);
+            // 初始显示即为压暗画面：进入截图模式时一次性完成明暗变化，
+            // 之后拖动只“挖亮”选区，避免拖动瞬间整屏亮度突变（闪黑）。
+            _hBitmap = DupBitmap(_hBitmapDark, _screenW, _screenH);
+            N.DeleteObject(source);
 
             N.SetCursor(_curCross);
             CreateWindow();
@@ -278,7 +282,9 @@ namespace OcrTranslator.Platform
             if (!showSelection && !_lastShowSelection) return;
             _lastShowSelection = showSelection;
 
-            IntPtr hBase = showSelection ? _hBitmapDark : _hBitmapOrig;
+            // 始终以压暗图为底；选区存在时再按矩形“挖回”原图。
+            // 这样拖动过程中不存在整屏明暗切换，只有选区内部的局部变化。
+            IntPtr hBase = _hBitmapDark;
 
             // 恢复基础位图
             IntPtr hDC1 = N.CreateCompatibleDC(hScreen);

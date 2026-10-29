@@ -25,7 +25,7 @@ public partial class App : Application
     public App()
     {
         Logger.Info("App", "========================================");
-        Logger.Info("App", "凝光 OCR v5.3.1 应用启动");
+        Logger.Info("App", "凝光 OCR v5.3.2 应用启动");
         Logger.Info("App", $"日志目录: {Logger.GetLogDirectory()}");
         try
         {
