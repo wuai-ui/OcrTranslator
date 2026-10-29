@@ -21,29 +21,34 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel(ITranslator translator, SettingsService settings)
     {
         _translator = translator;
+        OriginalText = string.Empty;
+        TranslatedText = string.Empty;
+        OcrElapsed = string.Empty;
+        TranslateElapsed = string.Empty;
+        SpeakLabel = "朗读";
         _settings = settings;
     }
 
     /// <summary>OCR 原文（可编辑，TwoWay 绑定）。</summary>
-    [ObservableProperty] private string _originalText = string.Empty;
+    [ObservableProperty] public partial string OriginalText { get; set; }
 
     /// <summary>翻译译文（只读显示）。</summary>
-    [ObservableProperty] private string _translatedText = string.Empty;
+    [ObservableProperty] public partial string TranslatedText { get; set; }
 
     /// <summary>翻译失败通知（错误消息走 View 层 InfoBar，不写入译文框）。</summary>
     public event Action<string>? TranslateFailed;
 
     /// <summary>OCR 耗时标签。</summary>
-    [ObservableProperty] private string _ocrElapsed = string.Empty;
+    [ObservableProperty] public partial string OcrElapsed { get; set; }
 
     /// <summary>翻译耗时标签。</summary>
-    [ObservableProperty] private string _translateElapsed = string.Empty;
+    [ObservableProperty] public partial string TranslateElapsed { get; set; }
 
     /// <summary>是否正在朗读。</summary>
-    [ObservableProperty] private bool _isSpeaking;
+    [ObservableProperty] public partial bool IsSpeaking { get; set; }
 
     /// <summary>朗读按钮文字（朗读 / 停止）。</summary>
-    [ObservableProperty] private string _speakLabel = "朗读";
+    [ObservableProperty] public partial string SpeakLabel { get; set; }
 
     /// <summary>手动翻译（翻译按钮命令）。</summary>
     [RelayCommand]
