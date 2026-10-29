@@ -3,7 +3,7 @@
 > 从 v3.0 到 v4.0：架构现代化（分层 + DI + MVVM）与 UI 前沿化（Mica + 三态主题 + Token 化）的完整重构记录。本文档沉淀全过程的问题、思路、方案与产物，供后续维护与同类项目参考。
 
 > **当前状态（2026-10-29）**
-> - 版本：v5.3.2（便携目录 `D:\OcrTranslator_V5.3`，发布包 `OcrTranslator_v5.3_x64.zip`）
+> - 版本：v5.4.0（便携目录 `D:\OcrTranslator_V5.3`，发布包 `OcrTranslator_v5.3_x64.zip`）
 > - 仓库：`git@github.com:zfstorm/OcrTranslator.git`（原账号仓库已失效，迁至新账号）
 > - 分发：绿色便携（解压即用）；`installer/` 提供可选的每用户安装/卸载脚本
 > - 构建：`build.cmd` / `publish.ps1` 优先 VS MSBuild（Build Tools 2026），缺失时自动回退 `dotnet build`
@@ -444,3 +444,11 @@ Windows 前台窗口必须有焦点元素，无法真正“无焦点”。改为
 | 验证 | Debug/Release 构建 0 错误；单实例、设置页、托盘、热键运行验证通过 |
 
 第二轮（待办）：内置 `TitleBar` 控件替换手写标题栏、`SystemBackdropElement` 卡片材质、首启 API Key 向导、可访问性细化、Native AOT 评估。
+
+### 11.15 v5.4 智能选区（2026-10-29）
+
+- **自动区域检测**：进入截图模式即检测光标下的窗口（经典 Win32 应用可下钻到子控件），显示蓝色默认选框；单击直接采用该区域，拖动则改为手动框选（超过 4px 阈值）
+- 检测在 **120ms 独立定时器**中执行（绝不在鼠标钩子内调用外部窗口 API，避免被无响应程序阻塞）；使用 `DwmGetWindowAttribute` 取边框，`IsHungAppWindow` 跳过卡死窗口
+- 压暗强度 100 → 140（约 55%），更接近主流截图工具观感
+- 修复拖动瞬间整屏闪变：进入截图模式即显示压暗画面，拖动只"挖亮"选区
+- 已知限制：WinUI/UWP 应用只暴露顶层 HWND，检测粒度到窗口级；元素级（如 Snipaste 的 Tab 切换）需 UI Automation，列为后续增强
