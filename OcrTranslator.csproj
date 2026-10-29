@@ -71,6 +71,7 @@
         <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
         <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+        <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
         <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
         <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />
         <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
@@ -119,4 +120,10 @@
         <Delete Files="@(_SystemDlls)" />
         <Message Text="[GeekOCR] 已删除冲突系统 DLL" Importance="high" />
     </Target>
+    <ItemGroup>
+        <!-- 单元测试项目独立构建，不参与主项目编译 -->
+        <Compile Remove="tests\**" />
+        <None Remove="tests\**" />
+        <Page Remove="tests\**" />
+    </ItemGroup>
 </Project>

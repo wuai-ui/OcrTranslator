@@ -82,8 +82,13 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
 
-        // 共享 HttpClient（复用连接池，避免各服务各自创建）；30s 覆盖高精度/手写 OCR 与长文翻译
-        services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(30) });
+        // 命名 HttpClient（IHttpClientFactory 管理连接池）+ 统一重试处理器；
+        // 各服务仍注入 HttpClient 单例，行为与之前一致，但获得退避重试能力
+        services.AddTransient<RetryHandler>();
+        services.AddHttpClient("baidu", c => c.Timeout = TimeSpan.FromSeconds(30))
+                .AddHttpMessageHandler<RetryHandler>();
+        services.AddSingleton(sp =>
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient("baidu"));
 
         // 基础设施
         services.AddSingleton<SettingsService>();

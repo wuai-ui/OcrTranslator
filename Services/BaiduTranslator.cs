@@ -34,7 +34,7 @@ public sealed class BaiduTranslator : ITranslator
         if (string.IsNullOrWhiteSpace(text)) return "";
 
         // 混合语言分割翻译：将文本按中/英文分段，只翻译非目标语言的部分（各段并行，减少总耗时）
-        var segments = SplitByLanguage(text, toLang);
+        var segments = LanguageSegmenter.Split(text, toLang);
         if (segments.Count > 1)
         {
             var tasks = segments.Select(seg => seg.isTargetLang
@@ -45,46 +45,6 @@ public sealed class BaiduTranslator : ITranslator
         }
 
         return await TranslateRawAsync(text, "auto", toLang, ct);
-    }
-
-    /// <summary>按语言分段：将文本拆成（文本, 是否已是目标语言）的列表。</summary>
-    /// <remarks>标点/数字不参与切分：跟随当前段、不独立成段（纯标点开头并入首个语言段，
-    /// 避免生成微型段落各发一次翻译请求浪费配额）。</remarks>
-    private static List<(string text, bool isTargetLang)> SplitByLanguage(string text, string toLang)
-    {
-        var result = new List<(string text, bool isTargetLang)>();
-        bool isChineseTarget = toLang == "zh";
-        int segStart = 0;
-        int currentType = 0; // 0=unknown(尚无语言锚点), 1=chinese, 2=english
-
-        for (int i = 0; i < text.Length; i++)
-        {
-            char c = text[i];
-            int charType;
-            if (c >= 0x4e00 && c <= 0x9fa5) charType = 1;
-            else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) charType = 2;
-            else charType = 0;
-
-            if (charType == 0) continue;                       // 标点/数字/空白：不切分
-            if (currentType == 0) { currentType = charType; continue; } // 首个语言字符锚定当前段
-            if (charType != currentType)                       // 语言切换：在此切段
-            {
-                string seg = text.Substring(segStart, i - segStart);
-                if (!string.IsNullOrWhiteSpace(seg))
-                    result.Add((seg, currentType == 1 == isChineseTarget));
-                segStart = i;
-                currentType = charType;
-            }
-        }
-
-        if (segStart < text.Length)
-        {
-            string seg = text.Substring(segStart);
-            if (!string.IsNullOrWhiteSpace(seg))
-                result.Add((seg, currentType == 1 == isChineseTarget));
-        }
-
-        return result;
     }
 
     private async Task<string> TranslateRawAsync(string text, string fromLang, string toLang, CancellationToken ct)
