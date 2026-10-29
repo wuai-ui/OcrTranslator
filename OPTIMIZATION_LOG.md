@@ -178,3 +178,45 @@ VS MSBuild 全量重建：**0 错误**（预存 MVVMTK0045 警告与本次改动
 ---
 
 *2026-10-21 · 极客 OCR v4.0 第二轮优化*
+
+---
+
+# 第三轮优化记录（2026-10-26 ~ 2026-10-29）
+
+## 一、焦点策略重构（2026-10-26）
+
+| 项 | 内容 |
+|---|------|
+| 问题 | OCR 完成后强制聚焦原文框，光标闪烁、误输入，观感别扭 |
+| 约束 | Windows 前台窗口必须有一个焦点元素，无法真正“无焦点” |
+| 方案 | 默认聚焦不可见焦点池 `FocusSink`（0×0 `ContentControl`）；设置页新增「OCR 完成后聚焦原文框」开关（默认关） |
+| 实现 | `MainWindow.RestoreAfterOcr()` 按 `SettingsService.OcrFocusOriginal` 分流 |
+
+## 二、托盘「控制中心」偶发闪退（2026-10-29）
+
+| 项 | 内容 |
+|---|------|
+| 现象 | 托盘右键 → 控制中心，偶发进程崩溃（无任何程序日志） |
+| 系统日志 | `0xe0434352`（未处理托管异常）+ `0xc000041d`（致命用户回调异常），模块 KERNELBASE，同一进程 2 秒内两次 |
+| 根因 | ① 托盘菜单命令在原生飞出回调中**同步创建 Window**，重入 XAML 合成器；② 设置窗构造调用 GDI+ `FontFamily.Families`（原生枚举，间歇性抛异常）；③ `ThemeService` 永久持有已关闭窗口元素 |
+| 修复 | ① `DispatcherQueue.TryEnqueue(OpenSettingsWindow)`；② 字体枚举 try/catch + 回退列表；③ `ThemeService.RemoveRoot`（窗口关闭时注销）；④ `OpenSettingsWindow`/`LoadSettings` 全程 try/catch + InfoBar；⑤ 窗口几何值校验 |
+| 诊断增强 | 开启 WER LocalDumps → `%LOCALAPPDATA%\GeekOCR_v4\crashdumps` |
+
+## 三、构建工具链与脚本回退（2026-10-29）
+
+- `build.cmd` / `publish.ps1`：优先 `vswhere -products *` 定位 VS MSBuild；缺失时回退 `dotnet build`，并提示 XAML 静默崩溃风险
+- VS Build Tools 2026 组件：`ManagedDesktopBuildTools` + `VC.Tools.x86.x64`；仍需手工补 PRI 任务 DLL 到 BuildTools 的 `MSBuild\Microsoft\VisualStudio\v18.0\AppxPackage\`
+- 脚本编码：PS 脚本需 UTF-8 **BOM**（PS 5.1 否则按 GBK 解析中文报语法错）；`build.cmd` 转 GBK 适配 cmd.exe
+- 新版 VS 安装器 `setup.exe modify` 不支持 `--wait`（exit 87），补装组件须用 bootstrapper
+
+## 四、应用名统一（2026-10-29）
+
+UI 已改名「凝光 OCR」，同步残留的「极客 OCR」：托盘提示、设置窗标题、关于页、启动日志、Bootstrap 错误弹窗。内部标识保持 `OcrTranslator` / `GeekOCR_v4`（配置目录、注册表键、cuid）。
+
+## 五、仓库迁移（2026-10-29）
+
+原 `wuai-ui/OcrTranslator` 随 GitHub 账号停用；本地历史完整保留，迁至 `git@github.com:zfstorm/OcrTranslator.git` 并推送。
+
+---
+
+*2026-10-29 · 凝光 OCR v4.0 第三轮优化*

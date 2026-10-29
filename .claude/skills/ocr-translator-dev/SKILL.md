@@ -1,9 +1,9 @@
 ---
 name: ocr-translator-dev
-description: 极客 OCR v4.0（WinUI 3 + .NET 10）项目开发规范与新增功能指南。触发：在本项目新增功能、修改代码、了解架构与规范时。
+description: 凝光 OCR v5.2（WinUI 3 + .NET 10）项目开发规范与新增功能指南。触发：在本项目新增功能、修改代码、了解架构与规范时。
 ---
 
-# 极客 OCR v4.0 开发指南
+# 凝光 OCR v5.2 开发指南
 
 本 skill 指导如何在此项目中正确开发，避免重蹈已知坑。完整背景见仓库 `README.md`。
 
@@ -16,14 +16,20 @@ description: 极客 OCR v4.0（WinUI 3 + .NET 10）项目开发规范与新增�
 
 ## 二、★ 编译铁律（最重要）
 
-**必须用 VS MSBuild，禁止 `dotnet build`**：
+**优先用 VS MSBuild；VS 未安装时 `build.cmd` 自动回退 `dotnet build`**：
 ```bash
-# 方式1：双击 build.cmd
-# 方式2：命令行
-"C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" OcrTranslator.csproj -p:Configuration=Debug -p:Platform=x64
+# 方式1：双击 build.cmd（自动选择工具链）
+# 方式2：命令行（VS Build Tools 2026）
+"C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\MSBuild\Current\Bin\MSBuild.exe" OcrTranslator.csproj -p:Configuration=Debug -p:Platform=x64
 ```
 
 **原因**：`dotnet build` 的 XamlCompiler 遇 XAML 语义错误会**静默崩溃**（`MSB3073` 退出 1、无任何输出、不生成 output.json），极易误判为环境问题。VS MSBuild 才报真实 `WMCxxxx` 错误。
+
+**工具链注意**：
+- 定位 Build Tools 必须 `vswhere -products *`（默认不查该产品线）
+- BuildTools 的 `ManagedDesktopBuildTools` 不自带 PRI 任务 DLL：复制 `Microsoft\VisualStudio\v18.0\AppxPackage` 到 `BuildTools\MSBuild\Microsoft\VisualStudio\v18.0\`；还需 `VC.Tools.x86.x64` 组件
+- dotnet SDK 侧同样缺 PRI DLL，补到 `dotnet\sdk\<版本>\Microsoft\VisualStudio\v18.0\AppxPackage\`（SDK 升级后需重做）
+- 补装 VS 组件用 bootstrapper（`setup.exe modify` 不认 `--wait`，会 exit 87）
 
 **exe 被占用**：`powershell.exe -Command "Stop-Process -Name OcrTranslator -Force"`（用户已授权直接 kill，不用问；勿用 `taskkill /F`，bash 会转义）。
 
@@ -117,6 +123,8 @@ git add . && git commit -m "<type>: <说明>" && git push origin main
 ```
 - type：`feat`(新功能) / `fix`(修复) / `docs`(文档) / `refactor`(重构)
 - 提交者：`wuai-ui <1258392094@qq.com>`（已配，勿改回旧值）
+- 远端：`git@github.com:zfstorm/OcrTranslator.git`（2026-10-29 迁至新账号；原 `wuai-ui` 仓库随账号停用）
+- 分发：绿色便携（`publish.ps1` → zip 解压即用）；`installer/` 为可选安装脚本，默认不走安装流程
 
 **发 Release**：
 ```bash

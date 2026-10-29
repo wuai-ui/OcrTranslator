@@ -33,7 +33,7 @@ if (-not (Test-Path $publishDir)) { Write-Host "[ERROR] Publish dir not found: $
 
 Write-Host "[3/4] Zipping..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Path dist -Force | Out-Null
-$zip = Join-Path $scriptDir "dist\OcrTranslator_v4_x64.zip"
+$zip = Join-Path $scriptDir "dist\OcrTranslator_v5.2_x64.zip"
 Compress-Archive -Path "$publishDir\*" -DestinationPath $zip -Force
 
 Write-Host "[4/4] Done!" -ForegroundColor Green

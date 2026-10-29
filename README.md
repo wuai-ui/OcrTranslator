@@ -1,6 +1,12 @@
-# 极客 OCR v4.0 重构技术文档
+# 凝光 OCR v5.2 技术文档
 
 > 从 v3.0 到 v4.0：架构现代化（分层 + DI + MVVM）与 UI 前沿化（Mica + 三态主题 + Token 化）的完整重构记录。本文档沉淀全过程的问题、思路、方案与产物，供后续维护与同类项目参考。
+
+> **当前状态（2026-10-29）**
+> - 版本：v5.2（便携目录 `D:\OcrTranslator_V5.2`，发布包 `OcrTranslator_v5.2_x64.zip`）
+> - 仓库：`git@github.com:zfstorm/OcrTranslator.git`（原账号仓库已失效，迁至新账号）
+> - 分发：绿色便携（解压即用）；`installer/` 提供可选的每用户安装/卸载脚本
+> - 构建：`build.cmd` / `publish.ps1` 优先 VS MSBuild（Build Tools 2026），缺失时自动回退 `dotnet build`
 
 ---
 
@@ -121,11 +127,16 @@ XamlCompiler error WMC0011: Unknown member 'Columns' on element 'RadioButtons'
 
 **根因**：`dotnet build` 自带的精简版 MSBuild + XamlCompiler，遇到 XAML 语义错误时**不报告而是直接崩溃**。只有 VS 完整 MSBuild 才正确报 `WMCxxxx` 错误。v3 能用 dotnet build 是因为它的 XAML 恰好无错。
 
-**解决方案**：WinUI 3 项目**必须用 VS MSBuild 编译**：
+**解决方案**：WinUI 3 项目**优先用 VS MSBuild 编译**：
 ```
-"C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" 项目.csproj -p:Configuration=Debug -p:Platform=x64
+"C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\MSBuild\Current\Bin\MSBuild.exe" 项目.csproj -p:Configuration=Debug -p:Platform=x64
 ```
-用 `vswhere` 自动定位。本项目提供 `build.cmd` 双击编译。
+用 `vswhere -products *` 自动定位（Build Tools 产品线默认不在查询范围内）。本项目提供 `build.cmd` 双击编译；VS 缺失时自动回退 `dotnet build`（能编译，但 XAML 报错无 WMC 详情）。
+
+**Build Tools 补充**：`ManagedDesktopBuildTools` 工作负载**不自带** PRI 任务 DLL，需把
+`Microsoft\VisualStudio\v18.0\AppxPackage` 从完整 VS 或 dotnet SDK 目录复制到
+`BuildTools\MSBuild\Microsoft\VisualStudio\v18.0\`；另需 `VC.Tools.x86.x64` 组件（XamlCompiler 会探测 `VC\Tools\MSVC`）。
+dotnet SDK 侧同样缺该 DLL，复制到 `dotnet\sdk\<版本>\Microsoft\VisualStudio\v18.0\AppxPackage\` 后 `dotnet build` 才可用（SDK 升级后需重做）。
 
 **教训**：手动运行 `XamlCompiler.exe input.json output.json` 若 `exit=1` 无输出，几乎肯定是 XAML 错误被 dotnet 吞了 → 换 VS MSBuild。
 
@@ -256,27 +267,35 @@ PowerShell + System.Drawing 代码生成：蓝色渐变圆角 + 白色「OCR」�
 ## 七、最终产物结构
 
 ```
-OcrTranslator_v4.0/
-├── 源码 ~30 文件（Abstractions/Models/Services/Platform/ViewModels/Views/Styles）
-├── Assets/        app.ico（v4 新生成）+ 6 尺寸 PNG + Lottie/GIF
+OcrTranslator/
+├── 源码 ~35 文件（Abstractions/Models/Services/Platform/ViewModels/Views/Styles）
+├── Assets/        app.ico（v4 生成）+ 6 尺寸 PNG
+├── installer/     可选安装/卸载脚本（每用户安装，免管理员）
 ├── gen-icon.ps1   图标生成脚本（可调）
-├── build.cmd      双击编译（vswhere 自动定位 VS MSBuild）
-└── bin/x64/Debug/.../OcrTranslator.exe  （181KB，框架依赖）
+├── build.cmd      双击编译（VS MSBuild 优先，dotnet 回退）
+├── publish.ps1    一键打包 Release → dist\OcrTranslator_v5.2_x64.zip
+├── 依赖说明.md     终端用户运行时依赖 + 开发者编译依赖
+├── OPTIMIZATION_LOG.md  代码质量优化记录（含历轮修复）
+└── 历史版本记录/   v1~v3 开发过程与打包问题归档
 ```
 
 ---
 
 ## 八、编译与运行
 
-**编译**（必须 VS MSBuild，不要 dotnet build）：
+**编译**（推荐 VS MSBuild；无 VS 时脚本自动回退 dotnet）：
 ```bash
-# 方式1：双击 build.cmd
-# 方式2：命令行
-"C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" ^
+# 方式1：双击 build.cmd（自动选择工具链）
+# 方式2：命令行（VS Build Tools）
+"C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\MSBuild\Current\Bin\MSBuild.exe" ^
   OcrTranslator.csproj -p:Configuration=Debug -p:Platform=x64
+# 方式3：无 VS 时
+dotnet build OcrTranslator.csproj -c Debug -p:Platform=x64
 ```
 
 **运行**：`bin\x64\Debug\net10.0-windows10.0.19041.0\OcrTranslator.exe`
+
+**打包**：`publish.ps1` → `dist\OcrTranslator_v5.2_x64.zip`（框架依赖，约 16 MB）
 
 **部署模式**：框架依赖（`SelfContained=false` + `WindowsAppSDKSelfContained=false`），依赖本机 .NET 10 Desktop Runtime + Windows App SDK 1.7 Runtime，不附带运行时（与 v3 一致）。
 
@@ -315,9 +334,10 @@ v4 首次启动为空配置，需重新填 API 密钥。两者可共存。
 ## 十一、后续迭代记录（v4.0 交付后）
 
 ### 11.1 仓库部署
-- 项目仓库：暂不公开（原 GitHub 仓库已随账号停用，未在其他平台登记）
-- v4 独立 git 仓库（`.gitignore` 排除 bin/obj/.vs），73 个干净源码文件
-- git 身份修正：本机原配置 `wanlonglong@cet-electric.com`（上一使用者遗留）→ 改为 `wuai-ui <1258392094@qq.com>`，`amend --reset-author`
+- **现行仓库**：`git@github.com:zfstorm/OcrTranslator.git`（2026-10-29 迁至新账号；SSH 认证账号 `zfstorm`）
+- 原 `wuai-ui/OcrTranslator` 随账号停用，本地 `.git` 保留全部历史，可随时推送到新远端
+- v4 独立 git 仓库（`.gitignore` 排除 bin/obj/dist/.vs）
+- git 身份：`wuai-ui <1258392094@qq.com>`（历史提交保留；本机原配置为 `wanlonglong@cet-electric.com`，上一使用者遗留）
 
 ### 11.2 API KEY 安全验证
 - v3 `BaiduApi.cs` 曾硬编码百度 OCR 密钥（值已脱敏，不再记录）→ v4 **彻底清除**
@@ -337,7 +357,7 @@ v4 首次启动为空配置，需重新填 API 密钥。两者可共存。
 - 详见 `依赖说明.md`
 
 ### 11.5 打包与发布
-- `publish.ps1`：本地一键打包（VS MSBuild Release x64 → `dist\OcrTranslator_v4_x64.zip`）
+- `publish.ps1`：本地一键打包（VS MSBuild Release x64 → `dist\OcrTranslator_v5.2_x64.zip`）
 - `.github/workflows/release.yml`：GitHub Actions 在线编译 + artifact + tag 触发自动 Release
 - 框架依赖部署：~180KB exe，目标机需 .NET 10 Desktop Runtime + Windows App SDK 1.7 Runtime
 
@@ -349,6 +369,50 @@ v4 首次启动为空配置，需重新填 API 密钥。两者可共存。
 - 启动焦点到原文输入框 / 设置页 caption 按钮跟随主题
 - v4 专属图标（PowerShell 生成）
 
+### 11.7 第二轮优化（2026-10-21）
+
+| 类别 | 修复 |
+|------|------|
+| **括号文本无法翻译** | 删除翻译/朗读路径所有 `StartsWith("(")` 前缀判断；占位符改走 InfoBar + 水印；失败提示不再写进译文框（VM 改抛 `TranslateFailed` 事件） |
+| **OCR 后焦点异常** | `ForceForeground` 三级兜底（Activate → 模拟 Alt → AttachThreadInput）；仅最小化时 SW_RESTORE（不再取消最大化）；OCR 收尾聚焦原文框 |
+| GDI 泄漏 | `CaptureWindow.Dispose()` 真正被调用（每次 OCR 曾泄漏 3 个屏幕位图）+ `_closed` 幂等守卫 |
+| 翻译请求 | GET 拼 URL → POST 表单（长文本不再超限）；标点/数字不切段（省配额） |
+| 其他 | 热键 `SetLastError`；Token 缓存含 SecretKey 失效；HttpClient 30s；证件/车牌/票据 9 模式标记 `Structured` 不自动翻译；Logger 混合写盘；AppSettings 加锁；caption 跟随实际主题 |
+
+详见 `OPTIMIZATION_LOG.md`。
+
+### 11.8 焦点池（2026-10-26）
+
+Windows 前台窗口必须有焦点元素，无法真正“无焦点”。改为默认把焦点引到不可见的 `FocusSink`（0×0 `ContentControl`）：窗口置前但不显示光标、不会误输入；设置页新增「OCR 完成后聚焦原文框」开关（默认关闭），需要立即 Ctrl+A/Ctrl+C 时可开启。
+
+### 11.9 托盘「控制中心」闪退修复（2026-10-29）
+
+**现象**：托盘右键 → 控制中心偶发崩溃（`0xe0434352` + `0xc000041d`，异常从原生回调穿出，`Application.UnhandledException` 兜不住）。
+
+**修复**：
+- 托盘菜单命令改为 `DispatcherQueue.TryEnqueue(OpenSettingsWindow)`，避免在飞出回调里同步创建 Window 重入 XAML
+- `GetCachedFontNames()` 的 GDI+ 原生枚举加 try/catch + 回退字体列表
+- `ThemeService` 关闭窗口时注销根元素（`RemoveRoot`）
+- `OpenSettingsWindow` / `LoadSettings` 全程 try/catch（异常记日志 + InfoBar，不再终止进程）；窗口几何值校验
+- 已开启 WER LocalDumps：`%LOCALAPPDATA%\GeekOCR_v4\crashdumps`
+
+### 11.10 构建工具链与回退（2026-10-29）
+
+- `build.cmd` / `publish.ps1`：优先 `vswhere -products *` 找 VS MSBuild；未安装则自动回退 `dotnet build`（并提示 XAML 错误无 WMC 详情）
+- Build Tools 2026 安装组合：`Microsoft.VisualStudio.Workload.ManagedDesktopBuildTools` + `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`
+- 仍缺 PRI 任务 DLL，需手工复制 `AppxPackage` 到 BuildTools MSBuild 目录（见第四章 4.1）
+- 注意：新版 VS 安装器 `setup.exe modify` 不认 `--wait`（exit 87），补装组件必须用 bootstrapper（`vs_BuildTools.exe`）
+
+### 11.11 分发形态（2026-10-29）
+
+- **默认绿色便携**：`publish.ps1` 产出的 zip 解压即用；运行目录 `D:\OcrTranslator_V5.0`
+- `installer/` 保留可选的每用户安装/卸载脚本（`%LOCALAPPDATA%\Programs\OcrTranslator` + 快捷方式 + 「应用和功能」注册）。当前不使用，用户明确偏好解压即用
+- 应用显示名统一为「凝光 OCR」（设置页标题/关于/托盘/启动日志/错误弹窗），内部标识仍为 `OcrTranslator` / `GeekOCR_v4`
+
+### 11.12 迁移备份（2026-10-26）
+
+桌面 `项目打包_2026-10-26\` 按项目分子目录保存迁移备份：`OcrTranslator\`、`GoldBoard\`、`AutoNetGuard\`、`testcase-generate\`、`typora_ACE\`。各包均含完整 `.git` 历史并做过解压还原验证；签名密钥按安全策略不入包。
+
 ---
 
-*最后更新：2026-06-23 · 极客 OCR v4.0 · by.ACCE*
+*最后更新：2026-10-29 · 凝光 OCR v5.2 · github.com/zfstorm/OcrTranslator*

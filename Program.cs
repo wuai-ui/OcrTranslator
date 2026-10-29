@@ -53,7 +53,7 @@ public static class Program
                     "  1. Windows App SDK 1.7 Runtime\n" +
                     "  2. .NET 10.0 Desktop Runtime\n\n" +
                     $"日志: {Logger.GetLogDirectory()}",
-                    "极客 OCR v4 - 缺少运行时依赖", 0x30); // MB_ICONWARNING
+                    "凝光 OCR v5.2 - 缺少运行时依赖", 0x30); // MB_ICONWARNING
                 // 自动打开 Windows App SDK 下载页
                 ShellExecute(IntPtr.Zero, "open", "https://aka.ms/windowsappsdk/1.7/latest", null, null, SW_SHOWNORMAL);
                 return;
@@ -74,7 +74,7 @@ public static class Program
                     Logger.Error("Program", "App 初始化失败", ex);
                     Win32MessageBox(IntPtr.Zero,
                         $"应用初始化失败:\n{ex.GetType().Name}: {ex.Message}\n\n日志:\n{Logger.GetLogDirectory()}",
-                        "极客 OCR v4 - 错误", 0x10);
+                        "凝光 OCR v5.2 - 错误", 0x10);
                 }
             });
         }
@@ -83,7 +83,7 @@ public static class Program
             Logger.Error("Program", "启动失败", ex);
             Win32MessageBox(IntPtr.Zero,
                 $"启动失败:\n{ex.GetType().Name}\n{ex.Message}\n\n日志:\n{Logger.GetLogDirectory()}",
-                "极客 OCR v4 - 致命错误", 0x10);
+                "凝光 OCR v5.2 - 致命错误", 0x10);
         }
     }
 }
