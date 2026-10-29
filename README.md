@@ -3,7 +3,7 @@
 > 从 v3.0 到 v4.0：架构现代化（分层 + DI + MVVM）与 UI 前沿化（Mica + 三态主题 + Token 化）的完整重构记录。本文档沉淀全过程的问题、思路、方案与产物，供后续维护与同类项目参考。
 
 > **当前状态（2026-10-29）**
-> - 版本：v5.3（便携目录 `D:\OcrTranslator_V5.3`，发布包 `OcrTranslator_v5.3_x64.zip`）
+> - 版本：v5.3.1（便携目录 `D:\OcrTranslator_V5.3`，发布包 `OcrTranslator_v5.3_x64.zip`）
 > - 仓库：`git@github.com:zfstorm/OcrTranslator.git`（原账号仓库已失效，迁至新账号）
 > - 分发：绿色便携（解压即用）；`installer/` 提供可选的每用户安装/卸载脚本
 > - 构建：`build.cmd` / `publish.ps1` 优先 VS MSBuild（Build Tools 2026），缺失时自动回退 `dotnet build`

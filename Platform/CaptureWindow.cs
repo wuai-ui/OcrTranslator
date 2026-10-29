@@ -49,6 +49,7 @@ namespace OcrTranslator.Platform
         private int _startX, _startY, _curX, _curY;
         private int _selX, _selY, _selW, _selH;
         private bool _hasSelection;
+        private bool _lastShowSelection; // 上一次是否处于压暗+选区显示状态（用于跳过无变化的重绘）
         private bool _closed; // 幂等守卫：Confirm/Close/Dispose 只生效一次，防止 Cancelled 重复触发
 
         // 常量
@@ -102,10 +103,13 @@ namespace OcrTranslator.Platform
             _wndProc = WndProc;
             var wc = new N.WNDCLASSEX { cbSize = Marshal.SizeOf<N.WNDCLASSEX>(), lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_wndProc), hInstance = N.GetModuleHandle(null), lpszClassName = cls, hCursor = _curCross };
             N.RegisterClassEx(ref wc);
-            _hWnd = N.CreateWindowEx(0x00080008, cls, "", 0x80000000, _screenLeft, _screenTop, _screenW, _screenH, IntPtr.Zero, IntPtr.Zero, wc.hInstance, IntPtr.Zero);
+            // WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+            // NOACTIVATE/TOOLWINDOW：点击时不激活、不进任务栏，避免激活触发的重绘/合成抖动（点击瞬间黑一下）
+            _hWnd = N.CreateWindowEx(0x08080088, cls, "", 0x80000000, _screenLeft, _screenTop, _screenW, _screenH, IntPtr.Zero, IntPtr.Zero, wc.hInstance, IntPtr.Zero);
             UpdateLayered();
             N.ShowWindow(_hWnd, 5);
-            N.SetForegroundWindow(_hWnd);
+            // 显示后再提交一次分层内容，确保首帧即为完整截图（避免显示空窗口的一帧）
+            UpdateLayered();
         }
 
         private void UpdateLayered()
@@ -126,6 +130,14 @@ namespace OcrTranslator.Platform
         private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
         {
             if (msg == 0x0010) { N.DestroyWindow(hWnd); return IntPtr.Zero; }
+            // 分层窗口内容完全由 UpdateLayeredWindow 提供：
+            // 阻断背景擦除、直接验证绘制区域，避免 DefWindowProc 用黑色刷屏
+            if (msg == 0x0014) return (IntPtr)1;          // WM_ERASEBKGND
+            if (msg == 0x000F)                            // WM_PAINT
+            {
+                N.ValidateRect(hWnd, IntPtr.Zero);
+                return IntPtr.Zero;
+            }
             return N.DefWindowProc(hWnd, msg, wParam, lParam);
         }
 
@@ -256,7 +268,17 @@ namespace OcrTranslator.Platform
         private void Draw()
         {
             IntPtr hScreen = N.GetDC(IntPtr.Zero);
-            IntPtr hBase = (_hasSelection || _isDragging) ? _hBitmapDark : _hBitmapOrig;
+
+            // 只有形成有效选区（达到最小尺寸）才压暗背景：
+            // 鼠标按下的瞬间选区还是 0×0，若立即切到压暗位图，整屏会在一帧内突然变暗（闪黑）。
+            bool showSelection = (_hasSelection || _isDragging) && _selW >= MIN_SIZE && _selH >= MIN_SIZE;
+
+            // 无变化则直接跳过：鼠标按下/微小移动时视觉完全没变，
+            // 若仍整屏 BitBlt 并 UpdateLayeredWindow（上传 ~8MB 到 DWM），部分显卡会黑一帧。
+            if (!showSelection && !_lastShowSelection) return;
+            _lastShowSelection = showSelection;
+
+            IntPtr hBase = showSelection ? _hBitmapDark : _hBitmapOrig;
 
             // 恢复基础位图
             IntPtr hDC1 = N.CreateCompatibleDC(hScreen);
@@ -267,7 +289,7 @@ namespace OcrTranslator.Platform
             N.SelectObject(hDC1, hOld1); N.DeleteDC(hDC1);
 
             // 绘制选区
-            if ((_hasSelection || _isDragging) && _selW > 0 && _selH > 0)
+            if (showSelection && _selW > 0 && _selH > 0)
             {
                 // 恢复选区内部为原图
                 IntPtr hDC3 = N.CreateCompatibleDC(hScreen);
@@ -440,6 +462,7 @@ namespace OcrTranslator.Platform
             [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
             [DllImport("user32.dll")] public static extern IntPtr DefWindowProc(IntPtr h, uint m, IntPtr w, IntPtr l);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+            [DllImport("user32.dll")] public static extern bool ValidateRect(IntPtr h, IntPtr rect);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll")] public static extern bool UpdateLayeredWindow(IntPtr h, IntPtr hdcD, ref POINT pD, ref SIZE sz, IntPtr hdcS, ref POINT pS, uint cr, ref BLENDFUNCTION bl, uint fl);
             [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr h);
