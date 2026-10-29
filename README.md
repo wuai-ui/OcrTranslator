@@ -413,6 +413,15 @@ Windows 前台窗口必须有焦点元素，无法真正“无焦点”。改为
 
 桌面 `项目打包_2026-10-26\` 按项目分子目录保存迁移备份：`OcrTranslator\`、`GoldBoard\`、`AutoNetGuard\`、`testcase-generate\`、`typora_ACE\`。各包均含完整 `.git` 历史并做过解压还原验证；签名密钥按安全策略不入包。
 
+### 11.13 技术升级评估（2026-10-29）
+
+详见 **[docs/技术升级评估-2026-10.md](docs/技术升级评估-2026-10.md)**。核心结论：
+
+- 架构方向正确（.NET 10 + WinUI 3 + DI + MVVM），但 **WinAppSDK 1.7 已停止支持**，应升级到 2.5.x
+- 优先项：SDK 升级 + Bootstrap 同步、单实例、MVVM partial 属性、设置页 SettingsCard 重构（现在每次打开创建 175 个 ToggleSwitch）
+- UI 现代化：TitleBar 控件、CommandBar 瘦身、SystemBackdropElement、KeyboardAccelerator、首启配置向导
+- 暂缓：Native AOT（WinUI AOT 仍预览）、换框架
+
 ---
 
 *最后更新：2026-10-29 · 凝光 OCR v5.2 · github.com/zfstorm/OcrTranslator*
