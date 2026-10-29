@@ -1,23 +1,35 @@
 @echo off
 setlocal
-REM è‡ªåŠ¨å®šä½ Visual Studio è‡ªå¸¦çš„ MSBuildï¼ˆç”¨å¾®è½¯å®˜æ–¹ vswhere å·¥å…·ï¼‰
+REM ×Ô¶¯¶¨Î» Visual Studio / Build Tools ×Ô´øµÄ MSBuild£»ÕÒ²»µ½Ôò»ØÍË dotnet build
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
-for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe"`) do set "MSBUILD=%%i"
-
-if not defined MSBUILD (
-    echo [ERROR] æœªæ‰¾åˆ° Visual Studioã€‚è¯·å®‰è£… VS 2022 æˆ–æ›´æ–°ç‰ˆæœ¬ï¼ˆå‹¾é€‰ã€Œ.NET æ¡Œé¢å¼€å‘ã€å·¥ä½œè´Ÿè½½ï¼‰ã€‚
-    pause & exit /b 1
+set "MSBUILD="
+if exist "%VSWHERE%" (
+    for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe"`) do set "MSBUILD=%%i"
 )
 
-echo [v4.0 ç¼–è¯‘] ä½¿ç”¨ MSBuild:
-echo   %MSBUILD%
-echo.
-"%MSBUILD%" "%~dp0OcrTranslator.csproj" -p:Configuration=Debug -p:Platform=x64 -clp:ErrorsOnly
+if defined MSBUILD (
+    echo [v4.0 ±àÒë] Ê¹ÓÃ VS MSBuild:
+    echo   %MSBUILD%
+    echo.
+    "%MSBUILD%" "%~dp0OcrTranslator.csproj" -p:Configuration=Debug -p:Platform=x64 -clp:ErrorsOnly
+) else (
+    where dotnet >nul 2>nul
+    if errorlevel 1 (
+        echo [ERROR] Î´ÕÒµ½ VS MSBuild£¬Ò²Î´ÕÒµ½ dotnet SDK¡£Çë°²×°ÆäÒ»¡£
+        echo         ÍÆ¼ö Visual Studio 2022+/Build Tools£¨¹´Ñ¡¡¸.NET ×ÀÃæ¿ª·¢¡¹+¡¸C++ Éú³É¹¤¾ß¡¹£©
+        pause & exit /b 1
+    )
+    echo [v4.0 ±àÒë] Î´ÕÒµ½ VS MSBuild£¬»ØÍËµ½ dotnet build
+    echo   ×¢Òâ£ºdotnet µÄ XamlCompiler Óö XAML ÓïÒå´íÎó»á¾²Ä¬±ÀÀ££¨MSB3073 ÎŞÊä³ö£©£¬
+    echo         ³öÏÖ¸ÃÏÖÏóÊ±Çë°²×° VS Build Tools ÒÔ²é¿´ÕæÊµ WMCxxxx ´íÎó¡£
+    echo.
+    dotnet build "%~dp0OcrTranslator.csproj" -c Debug -p:Platform=x64
+)
 echo.
 if %errorlevel%==0 (
-    echo [OK] ç¼–è¯‘æˆåŠŸ
-    echo exe è·¯å¾„: %~dp0bin\x64\Debug\net10.0-windows10.0.19041.0\OcrTranslator.exe
+    echo [OK] ±àÒë³É¹¦
+    echo exe Â·¾¶: %~dp0bin\x64\Debug\net10.0-windows10.0.19041.0\OcrTranslator.exe
 ) else (
-    echo [FAILED] ç¼–è¯‘æœ‰é”™è¯¯ï¼Œè§ä¸Šæ–¹è¾“å‡º
+    echo [FAILED] ±àÒëÓĞ´íÎó£¬¼ûÉÏ·½Êä³ö
 )
 pause

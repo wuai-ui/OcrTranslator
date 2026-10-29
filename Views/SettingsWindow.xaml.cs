@@ -27,9 +27,20 @@ namespace OcrTranslator.Views
         {
             if (_cachedFontNames == null)
             {
-                _cachedFontNames = new List<string>();
-                foreach (var f in System.Drawing.FontFamily.Families)
-                    if (!f.Name.StartsWith("@")) _cachedFontNames.Add(f.Name);
+                var list = new List<string>();
+                try
+                {
+                    // GDI+ 原生枚举：字体缓存异常/句柄紧张时可能抛（间歇性，曾致托盘开设置闪退）
+                    foreach (var f in System.Drawing.FontFamily.Families)
+                        if (!f.Name.StartsWith("@")) list.Add(f.Name);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn("Settings", $"枚举系统字体失败，使用回退列表: {ex.Message}");
+                }
+                if (list.Count == 0)
+                    list.AddRange(new[] { "Consolas", "Microsoft YaHei UI", "Segoe UI", "SimSun", "SimHei", "KaiTi" });
+                _cachedFontNames = list;
             }
             return _cachedFontNames;
         }
@@ -76,11 +87,12 @@ namespace OcrTranslator.Views
             if (this.Content is FrameworkElement themeRoot)
                 themeRoot.ActualThemeChanged += (s, e) => UpdateCaptionColors();
 
-            if (AppSettings.ContainsKey("SettingsWinW"))
+            // 恢复窗口几何：校验保存值，避免损坏配置导致 MoveAndResize/Resize 抛 E_INVALIDARG
+            int sw = AppSettings.GetInt("SettingsWinW", 0), sh = AppSettings.GetInt("SettingsWinH", 0);
+            if (sw >= 400 && sh >= 300)
             {
                 this.AppWindow.MoveAndResize(new RectInt32(
-                    AppSettings.GetInt("SettingsWinX", 0), AppSettings.GetInt("SettingsWinY", 0),
-                    AppSettings.GetInt("SettingsWinW", 850), AppSettings.GetInt("SettingsWinH", 650)));
+                    AppSettings.GetInt("SettingsWinX", 0), AppSettings.GetInt("SettingsWinY", 0), sw, sh));
             }
             else { this.AppWindow.Resize(new SizeInt32(900, 700)); }
 
@@ -99,9 +111,13 @@ namespace OcrTranslator.Views
                     _recordingTimeoutTimer = null;
                 }
                 UnhookKeyboard();
+
+                // 从主题服务注销，避免对已关闭窗口的元素设置 RequestedTheme
+                if (this.Content is FrameworkElement closedRoot) _theme.RemoveRoot(closedRoot);
             };
 
-            LoadSettings();
+            try { LoadSettings(); }
+            catch (Exception ex) { Logger.Error("Settings", "加载设置页失败", ex); }
         }
 
         private void SettingsNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)

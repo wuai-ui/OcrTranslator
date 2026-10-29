@@ -1,22 +1,31 @@
-# 极客 OCR v4.0 一键打包脚本（本地）
+﻿# 极客 OCR v4.0 一键打包脚本（本地）
 # 产出框架依赖的 x64 发布包（目标机需 .NET 10 Desktop Runtime + Windows App SDK 1.7 Runtime）
 $ErrorActionPreference = "Stop"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 Set-Location $scriptDir
 
-# 自动定位 VS MSBuild
+# 自动定位 VS MSBuild；不存在时回退 dotnet build
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-$msbuild = (& $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1)
-if (-not $msbuild) {
-    Write-Host "[ERROR] Visual Studio MSBuild not found. Install VS 2022+ with '.NET desktop development'." -ForegroundColor Red
-    exit 1
+$msbuild = $null
+if (Test-Path $vswhere) {
+    $msbuild = (& $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1)
 }
 
 Write-Host "[1/4] Cleaning old build..." -ForegroundColor Cyan
 Remove-Item -Recurse -Force bin, obj, dist -ErrorAction SilentlyContinue
 
 Write-Host "[2/4] Building (Release x64, framework-dependent)..." -ForegroundColor Cyan
-& $msbuild OcrTranslator.csproj -p:Configuration=Release -p:Platform=x64 -p:SelfContained=false -p:WindowsAppSDKSelfContained=false -restore
+if ($msbuild) {
+    Write-Host "  using VS MSBuild: $msbuild" -ForegroundColor DarkGray
+    & $msbuild OcrTranslator.csproj -p:Configuration=Release -p:Platform=x64 -p:SelfContained=false -p:WindowsAppSDKSelfContained=false -restore
+} else {
+    if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+        Write-Host "[ERROR] 未找到 VS MSBuild 与 dotnet SDK。请安装 Visual Studio Build Tools（.NET 桌面开发 + C++ 生成工具）。" -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "  VS MSBuild 未安装，回退 dotnet build（XAML 报错时无 WMC 详情）" -ForegroundColor DarkYellow
+    & dotnet build OcrTranslator.csproj -c Release -p:Platform=x64 -p:SelfContained=false -p:WindowsAppSDKSelfContained=false
+}
 if ($LASTEXITCODE -ne 0) { Write-Host "[FAILED] Build error." -ForegroundColor Red; exit 1 }
 
 $publishDir = "bin\x64\Release\net10.0-windows10.0.19041.0"

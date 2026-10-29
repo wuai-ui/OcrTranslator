@@ -27,6 +27,9 @@ public sealed class ThemeService
         root.RequestedTheme = ToElementTheme(Current);
     }
 
+    /// <summary>从同步列表移除已关闭窗口的根元素（否则切换主题时会碰到已销毁的元素）。</summary>
+    public void RemoveRoot(FrameworkElement root) => _roots.Remove(root);
+
     /// <summary>切换主题并持久化，同步到所有已注册根元素。</summary>
     public void Apply(AppTheme theme)
     {

@@ -88,7 +88,9 @@ namespace OcrTranslator.Views
 
             // 托盘命令
             ShowWindowCommand = new RelayCommand(ForceForeground);
-            MenuSettingsCommand = new RelayCommand(OpenSettingsWindow);
+            // 托盘菜单命令在原生飞出的回调里执行；同步创建新 Window 会重入 XAML 合成器，
+            // 偶发 0xc000041d 崩溃。改为投递到 UI 队列，待飞出关闭后再打开。
+            MenuSettingsCommand = new RelayCommand(() => DispatcherQueue.TryEnqueue(OpenSettingsWindow));
             MenuExitCommand = new RelayCommand(() =>
             {
                 _isForceExiting = true;
@@ -473,19 +475,34 @@ namespace OcrTranslator.Views
 
         private void OpenSettingsWindow()
         {
-            if (_settingsWindow == null)
+            Logger.Info("MainWindow", "打开设置窗口");
+            try
             {
-                _settingsWindow = new SettingsWindow();
-                _settingsWindow.Closed += (s, ev) =>
+                if (_settingsWindow == null)
                 {
-                    // 设置页关闭后重载主窗口（密钥/模式/字体/主题）
-                    ReloadSettingsFromLocal();
-                    RegisterCustomHotkeys();
-                    _settingsWindow = null;
-                };
-                _settingsWindow.Activate();
+                    var win = new SettingsWindow();
+                    _settingsWindow = win;
+                    win.Closed += (s, ev) =>
+                    {
+                        _settingsWindow = null;
+                        try
+                        {
+                            ReloadSettingsFromLocal();
+                            RegisterCustomHotkeys();
+                        }
+                        catch (Exception ex) { Logger.Error("MainWindow", "设置关闭后重载失败", ex); }
+                    };
+                    win.Activate();
+                }
+                else _settingsWindow.Activate();
             }
-            else _settingsWindow.Activate();
+            catch (Exception ex)
+            {
+                // 设置窗构造/激活抛出的异常若任由其穿过托盘菜单的原生回调，会直接终止进程
+                _settingsWindow = null;
+                Logger.Error("MainWindow", "打开设置窗口失败", ex);
+                ShowInfo(InfoBarSeverity.Error, $"打开设置失败：{ex.Message}");
+            }
         }
 
         private void PinButton_Click(object sender, RoutedEventArgs e)
