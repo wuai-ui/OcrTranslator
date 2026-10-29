@@ -25,8 +25,15 @@ public partial class App : Application
     public App()
     {
         Logger.Info("App", "========================================");
-        Logger.Info("App", "凝光 OCR v5.3 应用启动");
+        Logger.Info("App", "凝光 OCR v5.3.1 应用启动");
         Logger.Info("App", $"日志目录: {Logger.GetLogDirectory()}");
+        try
+        {
+            string exePath = Environment.ProcessPath ?? "";
+            var fvi = System.Diagnostics.FileVersionInfo.GetVersionInfo(exePath);
+            Logger.Info("App", $"程序路径: {exePath} | 文件版本: {fvi.FileVersion}");
+        }
+        catch { }
         Logger.Info("App", "========================================");
 
         // 单实例：第二个实例启动时转发激活，唤出已有主窗口
