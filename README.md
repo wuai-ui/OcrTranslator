@@ -1,9 +1,9 @@
-# 凝光 OCR v5.2 技术文档
+# 凝光 OCR v5.3 技术文档
 
 > 从 v3.0 到 v4.0：架构现代化（分层 + DI + MVVM）与 UI 前沿化（Mica + 三态主题 + Token 化）的完整重构记录。本文档沉淀全过程的问题、思路、方案与产物，供后续维护与同类项目参考。
 
 > **当前状态（2026-10-29）**
-> - 版本：v5.2（便携目录 `D:\OcrTranslator_V5.2`，发布包 `OcrTranslator_v5.2_x64.zip`）
+> - 版本：v5.3（便携目录 `D:\OcrTranslator_V5.3`，发布包 `OcrTranslator_v5.3_x64.zip`）
 > - 仓库：`git@github.com:zfstorm/OcrTranslator.git`（原账号仓库已失效，迁至新账号）
 > - 分发：绿色便携（解压即用）；`installer/` 提供可选的每用户安装/卸载脚本
 > - 构建：`build.cmd` / `publish.ps1` 优先 VS MSBuild（Build Tools 2026），缺失时自动回退 `dotnet build`
@@ -273,7 +273,7 @@ OcrTranslator/
 ├── installer/     可选安装/卸载脚本（每用户安装，免管理员）
 ├── gen-icon.ps1   图标生成脚本（可调）
 ├── build.cmd      双击编译（VS MSBuild 优先，dotnet 回退）
-├── publish.ps1    一键打包 Release → dist\OcrTranslator_v5.2_x64.zip
+├── publish.ps1    一键打包 Release → dist\OcrTranslator_v5.3_x64.zip
 ├── 依赖说明.md     终端用户运行时依赖 + 开发者编译依赖
 ├── OPTIMIZATION_LOG.md  代码质量优化记录（含历轮修复）
 └── 历史版本记录/   v1~v3 开发过程与打包问题归档
@@ -295,7 +295,7 @@ dotnet build OcrTranslator.csproj -c Debug -p:Platform=x64
 
 **运行**：`bin\x64\Debug\net10.0-windows10.0.19041.0\OcrTranslator.exe`
 
-**打包**：`publish.ps1` → `dist\OcrTranslator_v5.2_x64.zip`（框架依赖，约 16 MB）
+**打包**：`publish.ps1` → `dist\OcrTranslator_v5.3_x64.zip`（框架依赖，约 16 MB）
 
 **部署模式**：框架依赖（`SelfContained=false` + `WindowsAppSDKSelfContained=false`），依赖本机 .NET 10 Desktop Runtime + Windows App SDK 1.7 Runtime，不附带运行时（与 v3 一致）。
 
@@ -357,7 +357,7 @@ v4 首次启动为空配置，需重新填 API 密钥。两者可共存。
 - 详见 `依赖说明.md`
 
 ### 11.5 打包与发布
-- `publish.ps1`：本地一键打包（VS MSBuild Release x64 → `dist\OcrTranslator_v5.2_x64.zip`）
+- `publish.ps1`：本地一键打包（VS MSBuild Release x64 → `dist\OcrTranslator_v5.3_x64.zip`）
 - `.github/workflows/release.yml`：GitHub Actions 在线编译 + artifact + tag 触发自动 Release
 - 框架依赖部署：~180KB exe，目标机需 .NET 10 Desktop Runtime + Windows App SDK 1.7 Runtime
 
@@ -424,4 +424,23 @@ Windows 前台窗口必须有焦点元素，无法真正“无焦点”。改为
 
 ---
 
-*最后更新：2026-10-29 · 凝光 OCR v5.2 · github.com/zfstorm/OcrTranslator*
+*最后更新：2026-10-29 · 凝光 OCR v5.3 · github.com/zfstorm/OcrTranslator*
+
+### 11.14 v5.3 全量升级实施（2026-10-29）
+
+按《技术升级评估》完成第一轮全量升级：
+
+| 项 | 实施内容 |
+|----|---------|
+| SDK | Windows App SDK **1.7 → 2.5.1**；Windows SDK BuildTools → 10.0.26100.4654；Bootstrap `0x00020005` |
+| 依赖 | H.NotifyIcon 2.4.1、CommunityToolkit.Mvvm 8.4.2、SettingsControls 8.2.251219；移除未用 Lottie |
+| 单实例 | `AppInstance.FindOrRegisterForKey` + 激活转发，第二实例唤出已有窗口后退出 |
+| MVVM | `[ObservableProperty]` 字段 → partial 属性，MVVMTK0045 清零 |
+| 设置页 | `SettingsCard` 布局 + 模式/字体列表虚拟化 + 字体搜索 + 密钥改 PasswordBox |
+| 工具栏 | 语音相关 4 个下拉框收进「语音」Flyout |
+| 快捷键 | 新增 Ctrl+, 打开控制中心；Ctrl+Enter 翻译 |
+| HTTP | `IHttpClientFactory` 命名客户端 + `RetryHandler`（网络异常/5xx/408/429 退避重试） |
+| 测试 | 新增 `tests/OcrTranslator.Tests`（xUnit），语言分段/方向判定 11 项用例全部通过 |
+| 验证 | Debug/Release 构建 0 错误；单实例、设置页、托盘、热键运行验证通过 |
+
+第二轮（待办）：内置 `TitleBar` 控件替换手写标题栏、`SystemBackdropElement` 卡片材质、首启 API Key 向导、可访问性细化、Native AOT 评估。

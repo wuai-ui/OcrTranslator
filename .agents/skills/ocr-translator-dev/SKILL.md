@@ -1,9 +1,9 @@
 ---
 name: ocr-translator-dev
-description: 凝光 OCR v5.2（WinUI 3 + .NET 10）项目开发规范与新增功能指南。触发：在本项目新增功能、修改代码、了解架构与规范时。
+description: 凝光 OCR v5.3（WinUI 3 + .NET 10）项目开发规范与新增功能指南。触发：在本项目新增功能、修改代码、了解架构与规范时。
 ---
 
-# 凝光 OCR v5.2 开发指南
+# 凝光 OCR v5.3 开发指南
 
 本 skill 指导如何在此项目中正确开发，避免重蹈已知坑。完整背景见仓库 `README.md`。
 
