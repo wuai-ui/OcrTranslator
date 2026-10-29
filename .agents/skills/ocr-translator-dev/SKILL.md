@@ -93,6 +93,9 @@ description: 极客 OCR v4.0（WinUI 3 + .NET 10）项目开发规范与新增�
 | setup.exe modify 报 exit 87 | 新版安装器不认 `--wait` | 用 bootstrapper（vs_BuildTools.exe）传 `--wait` |
 | VS MSBuild 报 GetLatestMSVCVersion 失败 | 缺 VC 工具集 | 装 `Microsoft.VisualStudio.Component.VC.Tools.x86.x64` |
 | CS0103 ActualTheme 不存在 | WinAppSDK 1.7 无该枚举名 | 属性类型是 `ElementTheme`，比较用 `ElementTheme.Dark` |
+| 打包 zip 丢 `.git`（隐藏目录）| `Compress-Archive` 通配符与 .NET Fx `ZipFile.CreateFromDirectory` 都跳过隐藏项 | 用 `[IO.Compression.ZipArchive]` 自行遍历 `Get-ChildItem -Force` 写入 |
+| 备份 zip 解压后 git 报 not a repository | 只写文件条目，`.git\refs` 等空目录丢失 | 打包时**同时写入目录条目**（`CreateEntry(rel + '/')`），压完解压跑 `git log` 验证 |
+| bsdtar 压业务目录崩溃 (0xC0000005) | 含特定 Office 文档的目录触发 | 改用 ZipArchive 遍历方案，勿依赖 tar |
 
 ## 六、目录约定
 
