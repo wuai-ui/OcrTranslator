@@ -66,7 +66,9 @@ namespace OcrTranslator.Platform
         private int _lastAutoCursorX = int.MinValue, _lastAutoCursorY = int.MinValue; // 光标未动时跳过检测
         private long _lastDetectTicks;
         private readonly uint _selfPid = (uint)Environment.ProcessId;
-        private Microsoft.UI.Dispatching.DispatcherQueueTimer? _renderTimer; // 渲染/置顶/检测统一调度，钩子内绝不做重活
+        private Microsoft.UI.Dispatching.DispatcherQueueTimer? _renderTimer; // 交互时 60fps
+        private Microsoft.UI.Dispatching.DispatcherQueueTimer? _idleTimer;   // 空闲时 4Hz
+        private long _lastActivityTicks;
         private bool _dirty = true;   // 需要重绘
         private int _tick;            // 定时器帧计数（用于降低检测频率）
 
@@ -145,56 +147,93 @@ namespace OcrTranslator.Platform
             if (N.GetCursorPos(out var cp))
                 UpdateAutoRegion(cp.x - _screenLeft, cp.y - _screenTop);
 
-            // 统一渲染定时器：钩子只记录状态，绘制/置顶/自动检测全部在这里做。
-            // 钩子内做整屏 BitBlt + UpdateLayeredWindow 会超过 LowLevelHooksTimeout，
-            // Windows 会静默移除钩子（导致 Win 键拦不住、ESC 失效等）。
+            // 双定时器：交互时 16ms（60fps），静态空闲时 250ms（4Hz），降低空闲唤醒与 CPU 占用
             var dq = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
             if (dq != null)
             {
                 _renderTimer = dq.CreateTimer();
                 _renderTimer.Interval = TimeSpan.FromMilliseconds(16);
                 _renderTimer.IsRepeating = true;
-                _renderTimer.Tick += (s, e) =>
-                {
-                    // 截图已结束：停止定时器，避免继续关闭系统弹层
-                    if (_closed || _hWnd == IntPtr.Zero)
-                    {
-                        _renderTimer?.Stop();
-                        return;
-                    }
+                _renderTimer.Tick += (s, e) => RenderTick();
 
-                    _tick++;
+                _idleTimer = dq.CreateTimer();
+                _idleTimer.Interval = TimeSpan.FromMilliseconds(250);
+                _idleTimer.IsRepeating = true;
+                _idleTimer.Tick += (s, e) => IdleTick();
 
-                    // 置顶/收弹层/检测都降频到 ~480ms / ~256ms，避免每帧操作窗口管理器造成掉帧
-                    if (_tick % 30 == 0)
-                    {
-                        N.SetWindowPos(_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                        DismissShellFlyouts();
-                    }
-
-                    // 空闲时约每 16 帧（~256ms）检测一次光标下的窗口；光标没动则跳过
-                    if (!_hasSelection && !_isDragging && !_isMoving && !_isResizing && !_autoClick && (_tick % 16 == 0))
-                    {
-                        if (N.GetCursorPos(out var p))
-                        {
-                            int ax = p.x - _screenLeft, ay = p.y - _screenTop;
-                            if (ax != _lastAutoCursorX || ay != _lastAutoCursorY)
-                            {
-                                _lastAutoCursorX = ax; _lastAutoCursorY = ay;
-                                UpdateAutoRegion(ax, ay);
-                            }
-                        }
-                    }
-
-                    if (_dirty)
-                    {
-                        _dirty = false;
-                        Draw();
-                    }
-                };
+                _lastActivityTicks = Environment.TickCount64;
                 _renderTimer.Start();
             }
             Logger.Info("CaptureWindow", $"截图窗口已显示: ({_screenLeft},{_screenTop}) {_screenW}x{_screenH}");
+        }
+
+        /// <summary>交互开始：恢复 60fps 渲染并停止空闲定时器。</summary>
+        private void ActivateRendering()
+        {
+            _lastActivityTicks = Environment.TickCount64;
+            _idleTimer?.Stop();
+            if (_renderTimer != null && !_renderTimer.IsRunning) _renderTimer.Start();
+        }
+
+        private void RenderTick()
+        {
+            if (_closed || _hWnd == IntPtr.Zero) { StopTimers(); return; }
+            _tick++;
+
+            if (_tick % 30 == 0)
+            {
+                N.SetWindowPos(_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                DismissShellFlyouts();
+            }
+
+            TryDetectUnderCursor();
+            if (_dirty)
+            {
+                _dirty = false;
+                Draw();
+            }
+
+            // 静置 300ms 后切换到低频空闲定时器
+            bool interacting = _hasSelection || _isDragging || _isMoving || _isResizing || _autoClick;
+            if (!interacting && !_dirty && Environment.TickCount64 - _lastActivityTicks > 300)
+            {
+                _renderTimer?.Stop();
+                _idleTimer?.Start();
+            }
+        }
+
+        private void IdleTick()
+        {
+            if (_closed || _hWnd == IntPtr.Zero) { StopTimers(); return; }
+
+            N.SetWindowPos(_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            DismissShellFlyouts();
+            TryDetectUnderCursor();
+
+            if (_dirty)
+            {
+                _dirty = false;
+                Draw();
+            }
+        }
+
+        private void TryDetectUnderCursor()
+        {
+            if (_hasSelection || _isDragging || _isMoving || _isResizing || _autoClick) return;
+            if (!N.GetCursorPos(out var p)) return;
+
+            int ax = p.x - _screenLeft, ay = p.y - _screenTop;
+            if (ax != _lastAutoCursorX || ay != _lastAutoCursorY)
+            {
+                _lastAutoCursorX = ax; _lastAutoCursorY = ay;
+                UpdateAutoRegion(ax, ay);
+            }
+        }
+
+        private void StopTimers()
+        {
+            _renderTimer?.Stop(); _renderTimer = null;
+            _idleTimer?.Stop(); _idleTimer = null;
         }
 
         private void CreateWindow()
@@ -290,6 +329,7 @@ namespace OcrTranslator.Platform
 
         private void OnMouseDown(int x, int y)
         {
+            ActivateRendering();
             if (_hasSelection)
             {
                 int h = HitHandle(x, y);
@@ -315,6 +355,7 @@ namespace OcrTranslator.Platform
 
         private void OnMouseMove(int x, int y)
         {
+            ActivateRendering();
             if (_autoClick)
             {
                 // 按住后移动超过阈值 → 转为手动框选（从按下点开始）
@@ -369,6 +410,7 @@ namespace OcrTranslator.Platform
 
         private void OnMouseUp(int x, int y)
         {
+            ActivateRendering();
             if (_autoClick)
             {
                 // 单击自动区域 → 直接确认该区域
@@ -714,9 +756,8 @@ namespace OcrTranslator.Platform
 
             Logger.Info("CaptureWindow", $"裁剪完成: {cropped.Length} bytes");
 
-            // 先停止渲染定时器（否则截图结束后仍会周期性地关闭系统弹层）
-            _renderTimer?.Stop();
-            _renderTimer = null;
+            // 先停止定时器（否则截图结束后仍会周期性地关闭系统弹层）
+            StopTimers();
 
             // 先解除钩子
             if (_mouseHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
@@ -734,8 +775,7 @@ namespace OcrTranslator.Platform
         {
             if (_closed) return;
             _closed = true;
-            _renderTimer?.Stop();
-            _renderTimer = null;
+            StopTimers();
             if (_mouseHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
             if (_keyboardHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_keyboardHook); _keyboardHook = IntPtr.Zero; }
             if (_hWnd != IntPtr.Zero) { N.PostMessage(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero); _hWnd = IntPtr.Zero; }

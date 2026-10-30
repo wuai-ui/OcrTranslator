@@ -3,7 +3,7 @@
 > 从 v3.0 到 v4.0：架构现代化（分层 + DI + MVVM）与 UI 前沿化（Mica + 三态主题 + Token 化）的完整重构记录。本文档沉淀全过程的问题、思路、方案与产物，供后续维护与同类项目参考。
 
 > **当前状态（2026-10-29）**
-> - 版本：v5.5.5（便携目录 `D:\OcrTranslator_V5.3`，发布包 `OcrTranslator_v5.3_x64.zip`）
+> - 版本：v5.5.6（便携目录 `D:\OcrTranslator_V5.3`，发布包 `OcrTranslator_v5.3_x64.zip`）
 > - 仓库：`git@github.com:zfstorm/OcrTranslator.git`（原账号仓库已失效，迁至新账号）
 > - 分发：绿色便携（解压即用）；`installer/` 提供可选的每用户安装/卸载脚本
 > - 构建：`build.cmd` / `publish.ps1` 优先 VS MSBuild（Build Tools 2026），缺失时自动回退 `dotnet build`
@@ -458,14 +458,14 @@ Windows 前台窗口必须有焦点元素，无法真正“无焦点”。改为
 - **下划线/驼峰标识符可翻译**：翻译前用 `TextNormalizer` 规范化（`rack_row` → `rack row`、`ScreenCaptureService` → `Screen Capture Service`），避免百度翻译把代码 token 原样返回；新增 6 项单元测试
 - **截图期间拦截 Win 键**：键盘钩子吞掉 LWIN/RWIN 的按下与抬起，开始菜单/系统面板不再盖在选区遮罩之上
 
-### 11.17 v5.5.5 钩子瘦身（2026-10-29）
+### 11.17 v5.5.6 钩子瘦身（2026-10-29）
 
 - 鼠标/键盘钩子内不再做任何绘制：只更新坐标状态并置脏标记
 - 绘制、Topmost 重申、自动选区检测统一由 16ms `DispatcherQueueTimer` 执行
 - 根因：钩子内整屏 BitBlt + UpdateLayeredWindow 超过 LowLevelHooksTimeout，Windows 会静默移除钩子，导致 Win 键拦截失效
 - 效果：钩子始终快速返回，Win 键在截图期间可稳定拦截；拖动渲染限帧 60fps
 
-### 11.18 v5.5.5 渲染性能优化（2026-10-30）
+### 11.18 v5.5.6 渲染性能优化（2026-10-30）
 
 - 置顶/收弹层降到 ~480ms 一次，窗口检测 ~256ms 且光标未动时跳过（原每 16ms 强制 SetWindowPos，导致 DWM 持续重排）
 - 缓存 GDI 资源（三个内存 DC、字体、画笔），不再每帧创建/销毁
