@@ -58,8 +58,7 @@ public class LanguageSegmenterTests
 }
 
 public class LanguageDetectorTests
-{
-    [Fact]
+{    [Fact]
     public void EnglishText_TargetsChinese()
     {
         Assert.Equal("zh", LanguageDetector.TranslateTarget("hello world"));
@@ -89,4 +88,31 @@ public class LanguageDetectorTests
     {
         Assert.Equal("en", LanguageDetector.SpeechLanguage("hello world"));
     }
+}
+
+public class TextNormalizerTests
+{
+    [Fact]
+    public void SnakeCase_UnderscoresBecomeSpaces()
+        => Assert.Equal("rack row", TextNormalizer.NormalizeForTranslation("rack_row"));
+
+    [Fact]
+    public void PascalCase_SplitsWords()
+        => Assert.Equal("Screen Capture Service", TextNormalizer.NormalizeForTranslation("ScreenCaptureService"));
+
+    [Fact]
+    public void CamelCase_SplitsWords()
+        => Assert.Equal("rack Row", TextNormalizer.NormalizeForTranslation("rackRow"));
+
+    [Fact]
+    public void NormalSentence_Unchanged()
+        => Assert.Equal("hello world", TextNormalizer.NormalizeForTranslation("hello world"));
+
+    [Fact]
+    public void ChineseText_Unchanged()
+        => Assert.Equal("你好世界", TextNormalizer.NormalizeForTranslation("你好世界"));
+
+    [Fact]
+    public void MultipleUnderscores()
+        => Assert.Equal("a b c", TextNormalizer.NormalizeForTranslation("a_b_c"));
 }

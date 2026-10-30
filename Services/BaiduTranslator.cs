@@ -55,13 +55,16 @@ public sealed class BaiduTranslator : ITranslator
             throw new Exception("请先在控制中心 (设置) 中配置 翻译 APP ID 和密钥");
 
         string salt = Random.Shared.Next(32768, 65536).ToString();
-        string signStr = appId + text + salt + secretKey;
+        // 标识符规范化：rack_row → rack row、ScreenCaptureService → Screen Capture Service，
+        // 避免翻译引擎把 snake_case/camelCase 当作代码 token 原样返回
+        string query = TextNormalizer.NormalizeForTranslation(text);
+        string signStr = appId + query + salt + secretKey;
         string sign = GetMd5Hash(signStr);
 
         // POST 表单提交（长文本放 URL 会超浏览器/网关长度限制，百度官方要求 q 较长时用 POST）
         var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["q"] = text,
+            ["q"] = query,
             ["from"] = fromLang,
             ["to"] = toLang,
             ["appid"] = appId,

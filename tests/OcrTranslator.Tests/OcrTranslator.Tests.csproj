@@ -16,5 +16,6 @@
     <ItemGroup>
         <Compile Include="..\..\Services\LanguageDetector.cs" Link="LanguageDetector.cs" />
         <Compile Include="..\..\Services\LanguageSegmenter.cs" Link="LanguageSegmenter.cs" />
+        <Compile Include="..\..\Services\TextNormalizer.cs" Link="TextNormalizer.cs" />
     </ItemGroup>
 </Project>
