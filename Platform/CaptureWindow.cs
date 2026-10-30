@@ -733,6 +733,14 @@ namespace OcrTranslator.Platform
 
         // ── 确认 & 裁剪 ──────────────────────────────────────
 
+        /// <summary>轻推光标 1px 再还原，强制系统刷新光标形状（清掉残留的十字星）。</summary>
+        private static void NudgeCursor()
+        {
+            if (!N.GetCursorPos(out var p)) return;
+            N.SetCursorPos(p.x + 1, p.y);
+            N.SetCursorPos(p.x, p.y);
+        }
+
         private void Confirm()
         {
             if (!_hasSelection || _selW <= 0 || _selH <= 0) return;
@@ -762,10 +770,13 @@ namespace OcrTranslator.Platform
             // 先解除钩子
             if (_mouseHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
             if (_keyboardHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_keyboardHook); _keyboardHook = IntPtr.Zero; }
-            // PostMessage延迟销毁（不能在钩子线程直接DestroyWindow）
+            // 立即隐藏遮罩，再延迟销毁：避免残留的置顶窗口拦截鼠标
+            //（曾导致 Snipaste 等截图工具 F1 选区卡住）
+            N.ShowWindow(_hWnd, 0);
             N.PostMessage(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero);
             _hWnd = IntPtr.Zero;
             _closed = true; // 正常完成路径：后续 Dispose 不再触发 Cancelled（那是取消语义）
+            NudgeCursor(); // 恢复系统光标（十字星 → 箭头）
             ImageCaptured?.Invoke(cropped);
         }
 
@@ -778,7 +789,13 @@ namespace OcrTranslator.Platform
             StopTimers();
             if (_mouseHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
             if (_keyboardHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_keyboardHook); _keyboardHook = IntPtr.Zero; }
-            if (_hWnd != IntPtr.Zero) { N.PostMessage(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero); _hWnd = IntPtr.Zero; }
+            if (_hWnd != IntPtr.Zero)
+            {
+                N.ShowWindow(_hWnd, 0); // 先隐藏，避免残留窗口拦截鼠标
+                N.PostMessage(_hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero);
+                _hWnd = IntPtr.Zero;
+            }
+            NudgeCursor(); // 恢复系统光标（十字星 → 箭头）
             Cancelled?.Invoke();
         }
 
@@ -889,6 +906,7 @@ namespace OcrTranslator.Platform
             [DllImport("user32.dll")] public static extern bool ValidateRect(IntPtr h, IntPtr rect);
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
             [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
             [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
             [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr l);
             [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc cb, IntPtr l);

@@ -108,26 +108,11 @@ namespace OcrTranslator.Views
             this.InitializeComponent();
             this.Bindings.Update();
 
-            // Ctrl+, 打开控制中心（VirtualKey 无 OemComma 名称，用键码 188 强转）
+            // 快捷键用 PreviewKeyDown 处理（Ctrl+, / Ctrl+Enter）。
+            // 不用 KeyboardAccelerator：WinUI 会把它显示在悬停控件的悬浮提示里
+            //（悬停文本框出现 Ctrl+, 提示正是这个原因）。
             if (this.Content is FrameworkElement accelRoot)
-            {
-                var settingsAccel = new KeyboardAccelerator
-                {
-                    Key = (Windows.System.VirtualKey)188,
-                    Modifiers = Windows.System.VirtualKeyModifiers.Control
-                };
-                settingsAccel.Invoked += SettingsAccelerator_Invoked;
-                accelRoot.KeyboardAccelerators.Add(settingsAccel);
-
-                // Ctrl+Enter：翻译当前原文
-                var translateAccel = new KeyboardAccelerator
-                {
-                    Key = Windows.System.VirtualKey.Enter,
-                    Modifiers = Windows.System.VirtualKeyModifiers.Control
-                };
-                translateAccel.Invoked += TranslateAccelerator_Invoked;
-                accelRoot.KeyboardAccelerators.Add(translateAccel);
-            }
+                accelRoot.PreviewKeyDown += MainRoot_PreviewKeyDown;
 
             // Mica 云母材质背景
             SystemBackdrop = new MicaBackdrop();
@@ -495,11 +480,23 @@ namespace OcrTranslator.Views
 
         private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();
 
-        /// <summary>Ctrl+, 打开控制中心。</summary>
-        private void SettingsAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        /// <summary>Ctrl+, 打开控制中心；Ctrl+Enter 翻译（不用 KeyboardAccelerator，避免悬浮提示出现快捷键）。</summary>
+        private void MainRoot_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            args.Handled = true;
-            DispatcherQueue.TryEnqueue(OpenSettingsWindow);
+            var ctrlState = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control);
+            bool ctrlDown = (ctrlState & Windows.UI.Core.CoreVirtualKeyStates.Down) == Windows.UI.Core.CoreVirtualKeyStates.Down;
+            if (!ctrlDown) return;
+
+            if (e.Key == (Windows.System.VirtualKey)188) // OemComma
+            {
+                e.Handled = true;
+                DispatcherQueue.TryEnqueue(OpenSettingsWindow);
+            }
+            else if (e.Key == Windows.System.VirtualKey.Enter)
+            {
+                e.Handled = true;
+                _ = TranslateCurrentAsync();
+            }
         }
 
         private void OpenSettingsWindow()
@@ -627,12 +624,6 @@ namespace OcrTranslator.Views
             await TranslateCurrentAsync();
         }
 
-        /// <summary>Ctrl+Enter：翻译当前原文。</summary>
-        private async void TranslateAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-        {
-            args.Handled = true;
-            await TranslateCurrentAsync();
-        }
 
         private async System.Threading.Tasks.Task TranslateCurrentAsync()
         {
