@@ -71,5 +71,5 @@ Write-Host "  程序   : $exePath"
 Write-Host "  版本   : $version"
 Write-Host "  桌面   : $appName.lnk"
 Write-Host ""
-Write-Host "注意：目标机需已安装 .NET 10 Desktop Runtime 与 Windows App SDK 1.7 Runtime" -ForegroundColor Yellow
+Write-Host "注意：目标机需已安装 .NET 10 Desktop Runtime 与 Windows App SDK 1.8 Runtime" -ForegroundColor Yellow
 Write-Host "（首次启动程序会自动检测并提示下载）" -ForegroundColor Yellow

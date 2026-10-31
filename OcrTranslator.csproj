@@ -8,9 +8,9 @@
         <ApplicationTitle>凝光 OCR - 旗舰版</ApplicationTitle>
         <ApplicationIcon>Assets\app.ico</ApplicationIcon>
         <!-- 版本号（exe 文件属性 / 安装信息 / 关于页统一） -->
-        <Version>5.5.7</Version>
-        <AssemblyVersion>5.5.7.0</AssemblyVersion>
-        <FileVersion>5.5.7.0</FileVersion>
+        <Version>5.5.8</Version>
+        <AssemblyVersion>5.5.8.0</AssemblyVersion>
+        <FileVersion>5.5.8.0</FileVersion>
         <Product>凝光 OCR</Product>
         <Company>by.ACCE</Company>
         <Platforms>x86;x64;ARM64</Platforms>
@@ -73,7 +73,7 @@
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
         <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
         <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
-        <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />
+        <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
         <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
     </ItemGroup>
 

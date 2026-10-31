@@ -26,13 +26,13 @@ public static class Program
             WinRT.ComWrappersSupport.InitializeComWrappers();
 
             // Step 2: Bootstrap 初始化
-            // 版本号编码: (major << 16) | minor → WinAppSDK 2.5 = 0x00020005
+            // 版本号编码: (major << 16) | minor → WinAppSDK 1.8 = 0x00010008
             bool initialized = false;
             int hr = 0;
             try
             {
                 initialized = Microsoft.Windows.ApplicationModel.DynamicDependency
-                    .Bootstrap.TryInitialize(0x00020005, out hr);
+                    .Bootstrap.TryInitialize(0x00010008, out hr);
             }
             catch (Exception ex)
             {
@@ -44,18 +44,18 @@ public static class Program
                 string errorMsg = hr switch
                 {
                     unchecked((int)0x80670000) => "未找到 Windows App SDK 框架",
-                    unchecked((int)0x80670016) => "未安装 Windows App SDK 2.5 运行时",
+                    unchecked((int)0x80670016) => "未安装 Windows App SDK 1.8 运行时",
                     _ => $"未知错误 (HRESULT=0x{hr:X8})"
                 };
                 Win32MessageBox(IntPtr.Zero,
                     $"启动失败：{errorMsg}\n\n" +
                     "本程序运行需要以下依赖（点击「确定」后将自动打开下载页）：\n" +
-                    "  1. Windows App SDK 2.5 Runtime\n" +
+                    "  1. Windows App SDK 1.8 Runtime\n" +
                     "  2. .NET 10.0 Desktop Runtime\n\n" +
                     $"日志: {Logger.GetLogDirectory()}",
-                    "凝光 OCR v5.5.7 - 缺少运行时依赖", 0x30); // MB_ICONWARNING
+                    "凝光 OCR v5.5.8 - 缺少运行时依赖", 0x30); // MB_ICONWARNING
                 // 自动打开 Windows App SDK 下载页
-                ShellExecute(IntPtr.Zero, "open", "https://aka.ms/windowsappsdk/2.5/latest", null, null, SW_SHOWNORMAL);
+                ShellExecute(IntPtr.Zero, "open", "https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads", null, null, SW_SHOWNORMAL);
                 return;
             }
 
@@ -92,7 +92,7 @@ public static class Program
                     Logger.Error("Program", "App 初始化失败", ex);
                     Win32MessageBox(IntPtr.Zero,
                         $"应用初始化失败:\n{ex.GetType().Name}: {ex.Message}\n\n日志:\n{Logger.GetLogDirectory()}",
-                        "凝光 OCR v5.5.7 - 错误", 0x10);
+                        "凝光 OCR v5.5.8 - 错误", 0x10);
                 }
             });
         }
@@ -101,7 +101,7 @@ public static class Program
             Logger.Error("Program", "启动失败", ex);
             Win32MessageBox(IntPtr.Zero,
                 $"启动失败:\n{ex.GetType().Name}\n{ex.Message}\n\n日志:\n{Logger.GetLogDirectory()}",
-                "凝光 OCR v5.5.7 - 致命错误", 0x10);
+                "凝光 OCR v5.5.8 - 致命错误", 0x10);
         }
     }
 }

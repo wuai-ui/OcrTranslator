@@ -1,15 +1,15 @@
 ---
 name: ocr-translator-dev
-description: 凝光 OCR v5.3（WinUI 3 + .NET 10）项目开发规范与新增功能指南。触发：在本项目新增功能、修改代码、了解架构与规范时。
+description: 凝光 OCR v5.5.8（WinUI 3 + .NET 10）项目开发规范与新增功能指南。触发：在本项目新增功能、修改代码、了解架构与规范时。
 ---
 
-# 凝光 OCR v5.3 开发指南
+# 凝光 OCR v5.5.8 开发指南
 
 本 skill 指导如何在此项目中正确开发，避免重蹈已知坑。完整背景见仓库 `README.md`。
 
 ## 一、项目概览
 
-- 技术栈：.NET 10 + WinUI 3 + Windows App SDK 1.7 + 未打包便携部署（`WindowsPackageType=None`，框架依赖）
+- 技术栈：.NET 10 + WinUI 3 + Windows App SDK 1.8 + 未打包便携部署（`WindowsPackageType=None`，框架依赖）
 - 架构：单项目内分层 + DI 容器 + 渐进式 MVVM（CommunityToolkit.Mvvm）
 - 配置/日志：`%LOCALAPPDATA%\GeekOCR_v4`（与 v3 隔离）
 - 目录：`Abstractions / Models / Services / Platform / ViewModels / Views / Styles`

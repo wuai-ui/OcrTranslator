@@ -1,9 +1,9 @@
 # 凝光 OCR（OcrTranslator）
 
 Windows 截图 OCR → 翻译 → 朗读的一体化桌面工具。
-基于 **WinUI 3 + .NET 10 + Windows App SDK 2.5**，绿色便携、解压即用。
+基于 **WinUI 3 + .NET 10 + Windows App SDK 1.8**，绿色便携、解压即用。
 
-> 最新版本：**v5.5.7** · [下载 Release](https://github.com/zfstorm/OcrTranslator/releases/latest)
+> 最新版本：**v5.5.8** · [下载 Release](https://github.com/zfstorm/OcrTranslator/releases/latest)
 
 ---
 
@@ -21,13 +21,13 @@ Windows 截图 OCR → 翻译 → 朗读的一体化桌面工具。
 
 ## 下载与运行
 
-1. 从 [Releases](https://github.com/zfstorm/OcrTranslator/releases/latest) 下载 `OcrTranslator_v5.5.7_x64.zip`
+1. 从 [Releases](https://github.com/zfstorm/OcrTranslator/releases/latest) 下载 `OcrTranslator_v5.5.8_x64.zip`
 2. 解压到任意目录，双击 `OcrTranslator.exe`
 
 **运行依赖**（框架依赖部署，不含运行时）：
 
 - .NET 10 Desktop Runtime
-- Windows App SDK 2.5 Runtime
+- Windows App SDK 1.8 Runtime
 
 缺少依赖时程序会自动弹窗并打开下载页。
 
@@ -61,7 +61,7 @@ Windows 截图 OCR → 翻译 → 朗读的一体化桌面工具。
 :: 编译（优先 VS MSBuild，未安装时自动回退 dotnet build）
 build.cmd
 
-:: 打包便携版 -> dist\OcrTranslator_v5.5.7_x64.zip
+:: 打包便携版 -> dist\OcrTranslator_v5.5.8_x64.zip
 publish.ps1
 
 :: 运行单元测试
@@ -72,7 +72,7 @@ dotnet test tests/OcrTranslator.Tests
 
 ## 技术栈与结构
 
-- **技术栈**：.NET 10 · WinUI 3 · Windows App SDK 2.5.1 · CommunityToolkit.Mvvm · H.NotifyIcon
+- **技术栈**：.NET 10 · WinUI 3 · Windows App SDK 1.8 · CommunityToolkit.Mvvm · H.NotifyIcon
 - **架构**：单项目分层 + DI + MVVM
 
 ```
@@ -92,6 +92,7 @@ tests/          xUnit 单元测试
 
 | 版本 | 内容 |
 |------|------|
+| **v5.5.8** | 运行时依赖回退到 Windows App SDK 1.8（规避 2.6.4 在 Windows 10 上的窗口拖动延迟回归）；版本号与文档同步 |
 | **v5.5.7** | 截图结束立即隐藏遮罩并恢复光标（修复 F1 等截图工具被拦截）；移除快捷键悬浮提示 |
 | v5.5.6 | 空闲降频渲染、脏矩形上传、GDI 资源缓存等性能优化 |
 | v5.5.5 | 标识符（下划线/驼峰）翻译；截图期间拦截 Win 键 |

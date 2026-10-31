@@ -1,5 +1,5 @@
-﻿# 极客 OCR v4.0 一键打包脚本（本地）
-# 产出框架依赖的 x64 发布包（目标机需 .NET 10 Desktop Runtime + Windows App SDK 1.7 Runtime）
+﻿# 凝光 OCR v5.5.8 一键打包脚本（本地）
+# 产出框架依赖的 x64 发布包（目标机需 .NET 10 Desktop Runtime + Windows App SDK 1.8 Runtime）
 $ErrorActionPreference = "Stop"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 Set-Location $scriptDir
@@ -33,7 +33,7 @@ if (-not (Test-Path $publishDir)) { Write-Host "[ERROR] Publish dir not found: $
 
 Write-Host "[3/4] Zipping..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Path dist -Force | Out-Null
-$zip = Join-Path $scriptDir "dist\OcrTranslator_v5.5.7_x64.zip"
+$zip = Join-Path $scriptDir "dist\OcrTranslator_v5.5.8_x64.zip"
 Compress-Archive -Path "$publishDir\*" -DestinationPath $zip -Force
 
 Write-Host "[4/4] Done!" -ForegroundColor Green
@@ -42,5 +42,5 @@ Write-Host "Size    : $([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB"
 Write-Host ""
 Write-Host "Framework-dependent. Target machine needs:" -ForegroundColor Yellow
 Write-Host "  - .NET 10.0 Desktop Runtime"
-Write-Host "  - Windows App SDK 1.7 Runtime"
-Write-Host "  Download: https://aka.ms/windowsappsdk/1.7/latest"
+Write-Host "  - Windows App SDK 1.8 Runtime"
+Write-Host "  Download: https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads"
