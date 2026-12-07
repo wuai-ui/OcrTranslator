@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -17,6 +18,7 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly ITranslator _translator;
     private readonly SettingsService _settings;
+    private CancellationTokenSource? _translateCts;
 
     public MainViewModel(ITranslator translator, SettingsService settings)
     {
@@ -63,26 +65,53 @@ public partial class MainViewModel : ObservableObject
         await TranslateCoreAsync(text);
     }
 
+    /// <summary>取消正在进行中的翻译任务。</summary>
+    public void CancelTranslation()
+    {
+        var old = Interlocked.Exchange(ref _translateCts, null);
+        if (old != null)
+        {
+            try { old.Cancel(); } catch { }
+            old.Dispose();
+        }
+    }
+
     private async Task TranslateCoreAsync(string text)
     {
         // 守卫只判空：占位符/错误信息不再写入文本框（走 InfoBar），
         // 真实内容（含括号开头）一律允许翻译
         if (string.IsNullOrWhiteSpace(text)) return;
+
+        // 取消前一次尚未返回的翻译，避免旧结果晚到覆盖最新译文
+        var cts = new CancellationTokenSource();
+        var prev = Interlocked.Exchange(ref _translateCts, cts);
+        if (prev != null)
+        {
+            try { prev.Cancel(); } catch { }
+            prev.Dispose();
+        }
+
         TranslatedText = "翻译中...";
         TranslateElapsed = string.Empty;
         try
         {
             string toLang = LanguageDetector.TranslateTarget(text);
             var sw = Stopwatch.StartNew();
-            string trans = await _translator.TranslateAsync(text, toLang);
+            string trans = await _translator.TranslateAsync(text, toLang, cts.Token);
             sw.Stop();
+            if (cts.IsCancellationRequested) return;
             TranslatedText = trans ?? string.Empty;
-            TranslateElapsed = $"[翻译耗时: {sw.ElapsedMilliseconds} ms]";
+            TranslateElapsed = $"{sw.ElapsedMilliseconds} ms";
             if (string.IsNullOrEmpty(trans))
                 TranslateFailed?.Invoke("无翻译结果");
         }
+        catch (OperationCanceledException)
+        {
+            // 被新翻译请求取代或主动取消，不提示错误
+        }
         catch (Exception ex)
         {
+            if (cts.IsCancellationRequested) return;
             TranslatedText = string.Empty;
             TranslateElapsed = string.Empty;
             TranslateFailed?.Invoke(ex.Message);

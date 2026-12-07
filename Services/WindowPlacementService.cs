@@ -35,15 +35,32 @@ public sealed class WindowPlacementService
         int savedW = AppSettings.GetInt($"{prefix}W", 0);
         int savedH = AppSettings.GetInt($"{prefix}H", 0);
 
-        if (savedW > 0 && savedH > 0)
+        if (savedW >= 400 && savedH >= 300)
         {
             window.AppWindow.Resize(new SizeInt32(savedW, savedH));
-            int savedX = AppSettings.GetInt($"{prefix}X", -1);
-            int savedY = AppSettings.GetInt($"{prefix}Y", -1);
-            if (savedX >= 0 && savedY >= 0)
-                window.AppWindow.Move(new PointInt32(savedX, savedY));
+            if (AppSettings.ContainsKey($"{prefix}X") && AppSettings.ContainsKey($"{prefix}Y"))
+            {
+                int savedX = AppSettings.GetInt($"{prefix}X", 0);
+                int savedY = AppSettings.GetInt($"{prefix}Y", 0);
+                // 多屏支持（含副屏负坐标）+ 外接屏断开保护：校验窗口中心是否落在有效显示器工作区内
+                var centerPt = new PointInt32(savedX + savedW / 2, savedY + savedH / 2);
+                var display = DisplayArea.GetFromPoint(centerPt, DisplayAreaFallback.None);
+                if (display != null)
+                {
+                    var wa = display.WorkArea;
+                    int clampedX = System.Math.Clamp(savedX, wa.X - savedW + 120, wa.X + wa.Width - 120);
+                    int clampedY = System.Math.Clamp(savedY, wa.Y, wa.Y + wa.Height - 80);
+                    window.AppWindow.Move(new PointInt32(clampedX, clampedY));
+                }
+                else
+                {
+                    Center(window);
+                }
+            }
             else
+            {
                 Center(window);
+            }
         }
         else
         {

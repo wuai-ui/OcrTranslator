@@ -11,10 +11,24 @@ namespace OcrTranslator.Services;
 /// </summary>
 public sealed class ClipboardService
 {
+    /// <summary>获取系统剪贴板版本号，用于检测 Ctrl+C 是否真正写入了新内容。</summary>
+    public uint GetSequenceNumber() => NativeMethods.GetClipboardSequenceNumber();
+
+    private static bool TryOpenClipboard()
+    {
+        // Windows 剪贴板可能被剪贴板历史/第三方工具瞬时锁定，短间隔重试提升可靠性
+        for (int i = 0; i < 5; i++)
+        {
+            if (NativeMethods.OpenClipboard(IntPtr.Zero)) return true;
+            Thread.Sleep(15);
+        }
+        return false;
+    }
+
     public string? GetText()
     {
         if (!NativeMethods.IsClipboardFormatAvailable(NativeMethods.CF_UNICODETEXT)) return null;
-        if (!NativeMethods.OpenClipboard(IntPtr.Zero)) return null;
+        if (!TryOpenClipboard()) return null;
         try
         {
             IntPtr hData = NativeMethods.GetClipboardData(NativeMethods.CF_UNICODETEXT);
@@ -29,7 +43,7 @@ public sealed class ClipboardService
 
     public void SetText(string text)
     {
-        if (!NativeMethods.OpenClipboard(IntPtr.Zero)) return;
+        if (!TryOpenClipboard()) return;
         try
         {
             NativeMethods.EmptyClipboard();

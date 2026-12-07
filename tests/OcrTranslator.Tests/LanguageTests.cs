@@ -116,3 +116,39 @@ public class TextNormalizerTests
     public void MultipleUnderscores()
         => Assert.Equal("a b c", TextNormalizer.NormalizeForTranslation("a_b_c"));
 }
+
+public class OcrLayoutFormatterTests
+{
+    [Fact]
+    public void SameVisualLine_ChinesePiecesJoinWithoutExtraSpace()
+    {
+        var lines = new[]
+        {
+            new OcrLayoutFormatter.TextBoxLine("你好", Top: 10, Left: 10, Height: 20),
+            new OcrLayoutFormatter.TextBoxLine("世界", Top: 14, Left: 80, Height: 20),
+        };
+        Assert.Equal("你好世界", OcrLayoutFormatter.Format(lines));
+    }
+
+    [Fact]
+    public void SameVisualLine_EnglishPiecesJoinWithSpace()
+    {
+        var lines = new[]
+        {
+            new OcrLayoutFormatter.TextBoxLine("Hello", Top: 10, Left: 10, Height: 20),
+            new OcrLayoutFormatter.TextBoxLine("World", Top: 12, Left: 90, Height: 20),
+        };
+        Assert.Equal("Hello World", OcrLayoutFormatter.Format(lines));
+    }
+
+    [Fact]
+    public void DifferentLines_SeparatedByNewline()
+    {
+        var lines = new[]
+        {
+            new OcrLayoutFormatter.TextBoxLine("Line 2", Top: 50, Left: 10, Height: 20),
+            new OcrLayoutFormatter.TextBoxLine("Line 1", Top: 10, Left: 10, Height: 20),
+        };
+        Assert.Equal("Line 1\nLine 2", OcrLayoutFormatter.Format(lines));
+    }
+}

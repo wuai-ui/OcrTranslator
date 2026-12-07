@@ -39,26 +39,11 @@
         <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     </PropertyGroup>
 
-    <!-- XAML 页面：防止被 SDK 当作 None 重复包含 -->
-    <ItemGroup>
-        <None Remove="LoadingWindow.xaml" />
-        <None Remove="SettingsWindow.xaml" />
-    </ItemGroup>
-
     <!-- Assets 资源（仅包含实际存在的文件） -->
     <ItemGroup>
         <Content Include="Assets\app.ico" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="Assets\Square150x150Logo.scale-200.png" />
         <Content Include="Assets\Square44x44Logo.scale-200.png" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <Page Update="SettingsWindow.xaml">
-            <Generator>MSBuild:Compile</Generator>
-        </Page>
-        <Page Update="LoadingWindow.xaml">
-            <Generator>MSBuild:Compile</Generator>
-        </Page>
     </ItemGroup>
 
     <ItemGroup>

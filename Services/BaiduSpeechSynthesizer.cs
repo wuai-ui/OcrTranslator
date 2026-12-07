@@ -21,13 +21,13 @@ namespace OcrTranslator.Services;
 public sealed class BaiduSpeechSynthesizer : ISpeechSynthesizer
 {
     private const string Cuid = "geek_ocr_v4"; // v4 独立 cuid
-    private readonly HttpClient _client;
+    private readonly IHttpClientFactory _httpFactory;
     private readonly IBaiduTokenProvider _tokens;
 
-    public BaiduSpeechSynthesizer(IBaiduTokenProvider tokens, HttpClient client)
+    public BaiduSpeechSynthesizer(IBaiduTokenProvider tokens, IHttpClientFactory httpFactory)
     {
         _tokens = tokens;
-        _client = client;
+        _httpFactory = httpFactory;
     }
 
     public async Task<byte[]> SynthesizeAsync(string text, VoiceInfo voice, string lan, bool useWebSocket, CancellationToken ct = default)
@@ -37,30 +37,44 @@ public sealed class BaiduSpeechSynthesizer : ISpeechSynthesizer
         return await TextToSpeechAsync(text, voice.Id, lan, ct);
     }
 
-    /// <summary>HTTP 协议合成。</summary>
+    /// <summary>HTTP 协议合成（Token 502 鉴权失效自动刷新重试一次）。</summary>
     public async Task<byte[]> TextToSpeechAsync(string text, int per, string lan, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(text)) return Array.Empty<byte>();
-        string token = await _tokens.GetVoiceTokenAsync(cancellationToken);
-        string url = "https://tsn.baidu.com/text2audio";
-        var fields = new Dictionary<string, string>
-        {
-            { "tex", text }, { "tok", token }, { "cuid", Cuid }, { "ctp", "1" },
-            { "lan", lan }, { "per", per.ToString() }, { "spd", "5" }, { "pit", "5" }, { "vol", "7" }
-        };
-        var content = new FormUrlEncodedContent(fields);
-        var response = await _client.PostAsync(url, content, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        var client = _httpFactory.CreateClient("baidu-tts");
 
-        var contentType = response.Content.Headers.ContentType?.MediaType;
-        if (contentType != null && contentType.Contains("json"))
+        for (int attempt = 0; attempt < 2; attempt++)
         {
-            string jsonStr = await response.Content.ReadAsStringAsync(cancellationToken);
-            using var doc = JsonDocument.Parse(jsonStr);
-            if (doc.RootElement.TryGetProperty("err_msg", out var errMsg)) throw new Exception($"语音合成失败: {errMsg.GetString()}");
-            throw new Exception("语音合成未知错误");
+            string token = await _tokens.GetVoiceTokenAsync(cancellationToken);
+            string url = "https://tsn.baidu.com/text2audio";
+            var fields = new Dictionary<string, string>
+            {
+                { "tex", text }, { "tok", token }, { "cuid", Cuid }, { "ctp", "1" },
+                { "lan", lan }, { "per", per.ToString() }, { "spd", "5" }, { "pit", "5" }, { "vol", "7" }
+            };
+            using var content = new FormUrlEncodedContent(fields);
+            using var response = await client.PostAsync(url, content, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            var contentType = response.Content.Headers.ContentType?.MediaType;
+            if (contentType != null && contentType.Contains("json"))
+            {
+                string jsonStr = await response.Content.ReadAsStringAsync(cancellationToken);
+                using var doc = JsonDocument.Parse(jsonStr);
+                int errNo = doc.RootElement.TryGetProperty("err_no", out var en) && en.ValueKind == JsonValueKind.Number ? en.GetInt32() : 0;
+                if (attempt == 0 && errNo == 502)
+                {
+                    Logger.Warn("BaiduTts", "语音 Token 失效 (err_no=502)，刷新后自动重试");
+                    _tokens.InvalidateVoiceToken();
+                    continue;
+                }
+                if (doc.RootElement.TryGetProperty("err_msg", out var errMsg)) throw new Exception($"语音合成失败: {errMsg.GetString()}");
+                throw new Exception($"语音合成未知错误 ({errNo})");
+            }
+            return await response.Content.ReadAsByteArrayAsync(cancellationToken);
         }
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+
+        throw new Exception("语音合成鉴权重试失败");
     }
 
     /// <summary>

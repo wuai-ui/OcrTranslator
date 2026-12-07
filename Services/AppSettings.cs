@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
+using OcrTranslator.Platform.Win32;
 
 namespace OcrTranslator.Services;
 
@@ -64,7 +67,10 @@ public static class AppSettings
 
                 var options = new JsonSerializerOptions { WriteIndented = true };
                 var json = JsonSerializer.Serialize(_cache, options);
-                File.WriteAllText(SettingsPath, json);
+                // 原子写盘：先写临时文件再替换，避免异常退出/断电损坏 settings.json
+                string tmpPath = SettingsPath + ".tmp";
+                File.WriteAllText(tmpPath, json, Encoding.UTF8);
+                File.Move(tmpPath, SettingsPath, overwrite: true);
             }
             catch (Exception ex)
             {
@@ -147,4 +153,98 @@ public static class AppSettings
 
     /// <summary>结束批量模式（支持嵌套，最外层结束时一次性写盘）。</summary>
     public static void EndBatch() { if (_batchDepth > 0 && --_batchDepth == 0) Save(); }
+
+    // ── DPAPI 敏感字段加解密（向后兼容旧明文） ────────────────
+    private const string DpapiPrefix = "dpapi:";
+    private const int CRYPTPROTECT_UI_FORBIDDEN = 0x1;
+
+    /// <summary>
+    /// 读取敏感配置：若为 dpapi: 前缀则用当前 Windows 用户凭证解密，
+    /// 否则兼容直接返回旧版明文（下次保存时会自动升级为密文）。
+    /// </summary>
+    public static string GetSecret(string key)
+    {
+        string raw = GetString(key, "") ?? "";
+        if (string.IsNullOrEmpty(raw) || !raw.StartsWith(DpapiPrefix, StringComparison.Ordinal))
+            return raw;
+
+        try
+        {
+            byte[] cipher = Convert.FromBase64String(raw[DpapiPrefix.Length..]);
+            byte[]? plain = UnprotectBytes(cipher);
+            return plain == null ? "" : Encoding.UTF8.GetString(plain);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("AppSettings", $"密钥 {key} 解密失败（可能更换了系统用户），将视为空: {ex.Message}");
+            return "";
+        }
+    }
+
+    /// <summary>写入敏感配置：使用当前 Windows 用户 DPAPI 加密后落盘。</summary>
+    public static void SetSecret(string key, string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            Set(key, "");
+            return;
+        }
+        try
+        {
+            byte[] plain = Encoding.UTF8.GetBytes(value);
+            byte[]? cipher = ProtectBytes(plain);
+            if (cipher != null)
+            {
+                Set(key, DpapiPrefix + Convert.ToBase64String(cipher));
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("AppSettings", $"密钥 {key} DPAPI 加密失败，回退保存: {ex.Message}");
+        }
+        Set(key, value);
+    }
+
+    private static byte[]? ProtectBytes(byte[] plain)
+    {
+        IntPtr inPtr = Marshal.AllocHGlobal(plain.Length);
+        NativeMethods.DATA_BLOB outBlob = default;
+        try
+        {
+            Marshal.Copy(plain, 0, inPtr, plain.Length);
+            var inBlob = new NativeMethods.DATA_BLOB { cbData = plain.Length, pbData = inPtr };
+            if (!NativeMethods.CryptProtectData(ref inBlob, "OcrTranslator", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, out outBlob))
+                return null;
+            byte[] result = new byte[outBlob.cbData];
+            Marshal.Copy(outBlob.pbData, result, 0, outBlob.cbData);
+            return result;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(inPtr);
+            if (outBlob.pbData != IntPtr.Zero) NativeMethods.LocalFree(outBlob.pbData);
+        }
+    }
+
+    private static byte[]? UnprotectBytes(byte[] cipher)
+    {
+        IntPtr inPtr = Marshal.AllocHGlobal(cipher.Length);
+        NativeMethods.DATA_BLOB outBlob = default;
+        try
+        {
+            Marshal.Copy(cipher, 0, inPtr, cipher.Length);
+            var inBlob = new NativeMethods.DATA_BLOB { cbData = cipher.Length, pbData = inPtr };
+            if (!NativeMethods.CryptUnprotectData(ref inBlob, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, out outBlob))
+                return null;
+            byte[] result = new byte[outBlob.cbData];
+            Marshal.Copy(outBlob.pbData, result, 0, outBlob.cbData);
+            return result;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(inPtr);
+            if (outBlob.pbData != IntPtr.Zero) NativeMethods.LocalFree(outBlob.pbData);
+        }
+    }
 }

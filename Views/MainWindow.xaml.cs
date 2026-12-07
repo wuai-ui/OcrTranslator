@@ -95,14 +95,21 @@ namespace OcrTranslator.Views
             MenuExitCommand = new RelayCommand(() =>
             {
                 _isForceExiting = true;
+                try
+                {
+                    SaveComboBoxState();
+                    _windowPlacement.Save(this, "MainWindow");
+                }
+                catch { }
                 _hotkeyManager?.Dispose();
                 if (TrayIcon != null) { TrayIcon.Visibility = Visibility.Collapsed; TrayIcon.Dispose(); }
                 _previousAudioStream?.Dispose();
                 _mediaPlayer.Dispose();
                 _ttsCts?.Cancel();
                 _ttsCts?.Dispose();
-                Logger.Flush(); // 强杀前清空后台日志队列
-                Process.GetCurrentProcess().Kill();
+                Vm.CancelTranslation();
+                Logger.Flush(); // 退出前清空后台日志队列
+                Environment.Exit(0);
             });
 
             this.InitializeComponent();
@@ -170,6 +177,13 @@ namespace OcrTranslator.Views
 
             _mediaPlayer.MediaEnded += (s, e) => { DispatcherQueue.TryEnqueue(PlayNextChunk); };
 
+            // 启动后延迟 1 秒后台静默预热 Token 与 TLS 连接，消除当日首次截图鉴权延迟
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(1000);
+                await _tokenProvider.WarmupAsync();
+            });
+
             Logger.Info("MainWindow", "MainWindow 初始化完成");
         }
 
@@ -233,13 +247,13 @@ namespace OcrTranslator.Views
 
             try
             {
-                var screen = _screenCapture.CaptureAtCursor();
+                using var screen = _screenCapture.CaptureAtCursor();
 
                 // 隐藏主窗口
                 this.AppWindow.Hide();
 
-                // 创建选区窗口
-                _captureWindow = new CaptureWindow(screen.PngBytes, screen.Left, screen.Top, screen.Width, screen.Height);
+                // 创建选区窗口（直接接管物理像素 HBITMAP，零整屏 PNG 编解码）
+                _captureWindow = new CaptureWindow(screen.DetachBitmap(), screen.Left, screen.Top, screen.Width, screen.Height);
                 _captureWindow.ImageCaptured += OnImageCaptured;
                 _captureWindow.Cancelled += () =>
                 {
@@ -341,6 +355,8 @@ namespace OcrTranslator.Views
 
         private async void QuickTranslate()
         {
+            string? backupClipboard = null;
+            bool shouldRestoreClipboard = false;
             try
             {
                 // 记录翻译目标窗口；若前台已是本应用则不做粘贴守卫（无从判断原目标）
@@ -348,18 +364,29 @@ namespace OcrTranslator.Views
                 IntPtr targetWnd = NativeMethods.GetForegroundWindow();
                 bool guardTarget = targetWnd != IntPtr.Zero && targetWnd != selfWnd;
 
+                // 备份原剪贴板文本与序列号，用于判断是否真的复制到了选中内容并在完成后恢复剪贴板
+                backupClipboard = _clipboard.GetText();
+                uint seqBefore = _clipboard.GetSequenceNumber();
+
                 // 热键触发时焦点已切换到本应用，需恢复原应用焦点
                 this.AppWindow.Hide();
-                await Task.Delay(150);
+                await Task.Delay(120);
 
                 _clipboard.SendCopy(); // Ctrl+C
-                await Task.Delay(300);
+                // 轮询剪贴板序列号变化（最快 20ms 返回，无需死等 300ms）
+                bool copied = false;
+                for (int i = 0; i < 15; i++)
+                {
+                    await Task.Delay(20);
+                    if (_clipboard.GetSequenceNumber() != seqBefore) { copied = true; break; }
+                }
 
-                string? text = _clipboard.GetText();
-                Logger.Info("MainWindow", $"快捷翻译: 剪贴板=[{text?.Substring(0, Math.Min(30, text?.Length ?? 0))}]");
+                string? text = copied ? _clipboard.GetText() : null;
+                Logger.Info("MainWindow", $"快捷翻译: copied={copied}, 剪贴板=[{text?.Substring(0, Math.Min(30, text?.Length ?? 0))}]");
                 if (string.IsNullOrWhiteSpace(text))
                 {
-                    Logger.Warn("MainWindow", "快捷翻译: 无内容");
+                    Logger.Warn("MainWindow", "快捷翻译: 未检测到新选中文本");
+                    ShowInfo(InfoBarSeverity.Warning, "未检测到选中文本，请先选中文字再按快捷翻译");
                     ForceForeground();
                     return;
                 }
@@ -377,9 +404,17 @@ namespace OcrTranslator.Views
                 }
 
                 _clipboard.SetText(translated);
-                await Task.Delay(50);
+                shouldRestoreClipboard = backupClipboard != null;
+                await Task.Delay(40);
                 _clipboard.SendPaste(); // Ctrl+V
                 Logger.Info("MainWindow", "快捷翻译完成");
+
+                // 粘贴完成后延迟恢复用户原剪贴板文本（避免污染用户剪贴板）
+                if (shouldRestoreClipboard && backupClipboard != null)
+                {
+                    await Task.Delay(180);
+                    _clipboard.SetText(backupClipboard);
+                }
             }
             catch (Exception ex) { Logger.Error("MainWindow", "快捷翻译失败", ex); }
         }

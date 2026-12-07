@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using System.Net.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -89,13 +90,34 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
 
-        // 命名 HttpClient（IHttpClientFactory 管理连接池）+ 统一重试处理器；
-        // 各服务仍注入 HttpClient 单例，行为与之前一致，但获得退避重试能力
+        // 分服务命名 HttpClient（SocketsHttpHandler 启用 GZip/Brotli 解压、连接池轮换、HTTP/2 并发）+ 统一重试处理器
         services.AddTransient<RetryHandler>();
-        services.AddHttpClient("baidu", c => c.Timeout = TimeSpan.FromSeconds(30))
-                .AddHttpMessageHandler<RetryHandler>();
-        services.AddSingleton(sp =>
-            sp.GetRequiredService<IHttpClientFactory>().CreateClient("baidu"));
+        static SocketsHttpHandler CreatePrimaryHandler() => new()
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(3),
+            ConnectTimeout = TimeSpan.FromSeconds(8),
+            EnableMultipleHttp2Connections = true,
+            MaxConnectionsPerServer = 8
+        };
+
+        void RegisterBaiduClient(string name, TimeSpan timeout)
+        {
+            services.AddHttpClient(name, c =>
+            {
+                c.Timeout = timeout;
+                c.DefaultRequestVersion = HttpVersion.Version20;
+                c.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
+            })
+            .ConfigurePrimaryHttpMessageHandler(CreatePrimaryHandler)
+            .AddHttpMessageHandler<RetryHandler>();
+        }
+
+        RegisterBaiduClient("baidu-token", TimeSpan.FromSeconds(10));
+        RegisterBaiduClient("baidu-ocr", TimeSpan.FromSeconds(30));
+        RegisterBaiduClient("baidu-trans", TimeSpan.FromSeconds(12));
+        RegisterBaiduClient("baidu-tts", TimeSpan.FromSeconds(15));
 
         // 基础设施
         services.AddSingleton<SettingsService>();

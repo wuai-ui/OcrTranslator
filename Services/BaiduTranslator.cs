@@ -20,31 +20,46 @@ namespace OcrTranslator.Services;
 /// </summary>
 public sealed class BaiduTranslator : ITranslator
 {
-    private readonly HttpClient _client;
+    private readonly IHttpClientFactory _httpFactory;
     private readonly SettingsService _settings;
+    // 限制并发度为 2，防止中英混排多段瞬间并发触发百度 54003 QPS 限流
+    private readonly SemaphoreSlim _concurrencyGate = new(2, 2);
 
-    public BaiduTranslator(SettingsService settings, HttpClient client)
+    public BaiduTranslator(SettingsService settings, IHttpClientFactory httpFactory)
     {
         _settings = settings;
-        _client = client;
+        _httpFactory = httpFactory;
     }
 
     public async Task<string> TranslateAsync(string text, string toLang, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text)) return "";
 
-        // 混合语言分割翻译：将文本按中/英文分段，只翻译非目标语言的部分（各段并行，减少总耗时）
+        // 混合语言分割翻译：将文本按中/英文分段，只翻译非目标语言的部分（受控并发，兼顾速度与 QPS 限制）
         var segments = LanguageSegmenter.Split(text, toLang);
         if (segments.Count > 1)
         {
             var tasks = segments.Select(seg => seg.isTargetLang
                 ? Task.FromResult(seg.text)
-                : TranslateRawAsync(seg.text, "auto", toLang, ct)).ToArray();
+                : TranslateThrottledAsync(seg.text, "auto", toLang, ct)).ToArray();
             var results = await Task.WhenAll(tasks);
             return string.Concat(results);
         }
 
-        return await TranslateRawAsync(text, "auto", toLang, ct);
+        return await TranslateThrottledAsync(text, "auto", toLang, ct);
+    }
+
+    private async Task<string> TranslateThrottledAsync(string text, string fromLang, string toLang, CancellationToken ct)
+    {
+        await _concurrencyGate.WaitAsync(ct);
+        try
+        {
+            return await TranslateRawAsync(text, fromLang, toLang, ct);
+        }
+        finally
+        {
+            _concurrencyGate.Release();
+        }
     }
 
     private async Task<string> TranslateRawAsync(string text, string fromLang, string toLang, CancellationToken ct)
@@ -54,45 +69,57 @@ public sealed class BaiduTranslator : ITranslator
         if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(secretKey))
             throw new Exception("请先在控制中心 (设置) 中配置 翻译 APP ID 和密钥");
 
-        string salt = Random.Shared.Next(32768, 65536).ToString();
-        // 标识符规范化：rack_row → rack row、ScreenCaptureService → Screen Capture Service，
-        // 避免翻译引擎把 snake_case/camelCase 当作代码 token 原样返回
         string query = TextNormalizer.NormalizeForTranslation(text);
-        string signStr = appId + query + salt + secretKey;
-        string sign = GetMd5Hash(signStr);
+        var client = _httpFactory.CreateClient("baidu-trans");
 
-        // POST 表单提交（长文本放 URL 会超浏览器/网关长度限制，百度官方要求 q 较长时用 POST）
-        var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        // 百度翻译 QPS 限流（54003）通过 HTTP 200 + JSON error_code 返回，此处做指数退避重试
+        int[] retryDelaysMs = [350, 800, 1500];
+        for (int attempt = 0; ; attempt++)
         {
-            ["q"] = query,
-            ["from"] = fromLang,
-            ["to"] = toLang,
-            ["appid"] = appId,
-            ["salt"] = salt,
-            ["sign"] = sign,
-        });
-        var response = await _client.PostAsync("https://fanyi-api.baidu.com/api/trans/vip/translate", content, ct);
-        response.EnsureSuccessStatusCode();
-        var jsonStr = await response.Content.ReadAsStringAsync(ct);
+            string salt = Random.Shared.Next(32768, 65536).ToString();
+            string signStr = appId + query + salt + secretKey;
+            string sign = GetMd5Hash(signStr);
 
-        using var doc = JsonDocument.Parse(jsonStr);
-        if (doc.RootElement.TryGetProperty("trans_result", out var transResult))
-        {
-            var dsts = transResult.EnumerateArray().Select(x => x.GetProperty("dst").GetString());
-            return string.Join("\n", dsts);
+            using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["q"] = query,
+                ["from"] = fromLang,
+                ["to"] = toLang,
+                ["appid"] = appId,
+                ["salt"] = salt,
+                ["sign"] = sign,
+            });
+            using var response = await client.PostAsync("https://fanyi-api.baidu.com/api/trans/vip/translate", content, ct);
+            response.EnsureSuccessStatusCode();
+            var jsonStr = await response.Content.ReadAsStringAsync(ct);
+
+            using var doc = JsonDocument.Parse(jsonStr);
+            if (doc.RootElement.TryGetProperty("trans_result", out var transResult))
+            {
+                var dsts = transResult.EnumerateArray().Select(x => x.GetProperty("dst").GetString());
+                return string.Join("\n", dsts);
+            }
+
+            if (doc.RootElement.TryGetProperty("error_code", out var errCodeEl))
+            {
+                string code = errCodeEl.ToString();
+                if (code == "54003" && attempt < retryDelaysMs.Length)
+                {
+                    Logger.Warn("BaiduTrans", $"触发 QPS 限流 (54003)，{retryDelaysMs[attempt]}ms 后第 {attempt + 1} 次重试");
+                    await Task.Delay(retryDelaysMs[attempt], ct);
+                    continue;
+                }
+                string msg = doc.RootElement.TryGetProperty("error_msg", out var errorMsg) ? errorMsg.GetString() ?? code : code;
+                throw new Exception($"翻译失败 ({code}): {msg}");
+            }
+
+            return "";
         }
-        if (doc.RootElement.TryGetProperty("error_msg", out var errorMsg))
-            throw new Exception($"翻译失败: {errorMsg.GetString()}");
-
-        return "";
     }
 
     private static string GetMd5Hash(string input)
     {
-        using var md5 = MD5.Create();
-        var bytes = md5.ComputeHash(Encoding.UTF8.GetBytes(input));
-        var sb = new StringBuilder();
-        foreach (var b in bytes) sb.Append(b.ToString("x2"));
-        return sb.ToString();
+        var bytes = MD5.HashData(Encoding.UTF8.GetBytes(input));
+        return Convert.ToHexStringLower(bytes);
     }
 }

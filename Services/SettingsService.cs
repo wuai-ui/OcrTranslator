@@ -6,13 +6,13 @@ namespace OcrTranslator.Services;
 /// </summary>
 public sealed class SettingsService
 {
-    // ── 百度 API 凭证 ────────────────────────────────────────
-    public string OcrApiKey { get => AppSettings.GetString("OcrApiKey", "") ?? ""; set => AppSettings.Set("OcrApiKey", value); }
-    public string OcrSecretKey { get => AppSettings.GetString("OcrSecretKey", "") ?? ""; set => AppSettings.Set("OcrSecretKey", value); }
-    public string VoiceApiKey { get => AppSettings.GetString("VoiceApiKey", "") ?? ""; set => AppSettings.Set("VoiceApiKey", value); }
-    public string VoiceSecretKey { get => AppSettings.GetString("VoiceSecretKey", "") ?? ""; set => AppSettings.Set("VoiceSecretKey", value); }
-    public string TransAppId { get => AppSettings.GetString("TransAppId", "") ?? ""; set => AppSettings.Set("TransAppId", value); }
-    public string TransSecretKey { get => AppSettings.GetString("TransSecretKey", "") ?? ""; set => AppSettings.Set("TransSecretKey", value); }
+    // ── 百度 API 凭证（DPAPI 本机用户级加密，自动兼容旧明文） ──
+    public string OcrApiKey { get => AppSettings.GetSecret("OcrApiKey"); set => AppSettings.SetSecret("OcrApiKey", value); }
+    public string OcrSecretKey { get => AppSettings.GetSecret("OcrSecretKey"); set => AppSettings.SetSecret("OcrSecretKey", value); }
+    public string VoiceApiKey { get => AppSettings.GetSecret("VoiceApiKey"); set => AppSettings.SetSecret("VoiceApiKey", value); }
+    public string VoiceSecretKey { get => AppSettings.GetSecret("VoiceSecretKey"); set => AppSettings.SetSecret("VoiceSecretKey", value); }
+    public string TransAppId { get => AppSettings.GetSecret("TransAppId"); set => AppSettings.SetSecret("TransAppId", value); }
+    public string TransSecretKey { get => AppSettings.GetSecret("TransSecretKey"); set => AppSettings.SetSecret("TransSecretKey", value); }
 
     // ── 翻译行为 ──────────────────────────────────────────────
     public bool AutoTranslate { get => AppSettings.GetBool("AutoTranslate", true); set => AppSettings.Set("AutoTranslate", value); }

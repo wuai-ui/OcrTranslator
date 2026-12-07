@@ -33,13 +33,12 @@ namespace OcrTranslator.Platform
         public event Action Cancelled;
 
         // 屏幕参数
-        private readonly byte[] _screenBytes;
         private readonly int _screenLeft, _screenTop, _screenW, _screenH;
 
         // 位图资源
         private IntPtr _hWnd;
         private IntPtr _hBitmap;      // 当前显示
-        private IntPtr _hBitmapOrig;  // 原始截图
+        private IntPtr _hBitmapOrig;  // 原始截图（直接接管 ScreenCaptureService 传入的物理像素 HBITMAP）
         private IntPtr _hBitmapDark;  // 压暗截图
         private bool _disposed;
 
@@ -91,9 +90,9 @@ namespace OcrTranslator.Platform
         // 预加载光标
         private IntPtr _curCross, _curArrow, _curNWSE, _curNESW, _curNS, _curWE, _curMove;
 
-        public CaptureWindow(byte[] screenBytes, int left, int top, int w, int h)
+        public CaptureWindow(IntPtr hBitmapOrig, int left, int top, int w, int h)
         {
-            _screenBytes = screenBytes;
+            _hBitmapOrig = hBitmapOrig;
             _screenLeft = left; _screenTop = top;
             _screenW = w; _screenH = h;
 
@@ -108,13 +107,11 @@ namespace OcrTranslator.Platform
 
         public void Show()
         {
-            IntPtr source = PngToHBitmap(_screenBytes, _screenW, _screenH);
-            _hBitmapOrig = DupBitmap(source, _screenW, _screenH);
-            _hBitmapDark = MakeDarkBitmap(source, _screenW, _screenH, DARK_ALPHA);
+            // 直接使用物理像素 HBITMAP，消除整屏 PNG 解码与多余拷贝
+            _hBitmapDark = MakeDarkBitmap(_hBitmapOrig, _screenW, _screenH, DARK_ALPHA);
             // 初始显示即为压暗画面：进入截图模式时一次性完成明暗变化，
             // 之后拖动只“挖亮”选区，避免拖动瞬间整屏亮度突变（闪黑）。
             _hBitmap = DupBitmap(_hBitmapDark, _screenW, _screenH);
-            N.DeleteObject(source);
 
             // 缓存 GDI 资源：整屏位图 + 三个内存 DC + 字体/画笔
             _hdcScreen = N.GetDC(IntPtr.Zero);
@@ -180,7 +177,7 @@ namespace OcrTranslator.Platform
             if (_closed || _hWnd == IntPtr.Zero) { StopTimers(); return; }
             _tick++;
 
-            if (_tick % 30 == 0)
+            if (_tick % 120 == 0)
             {
                 N.SetWindowPos(_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                 DismissShellFlyouts();
@@ -202,12 +199,16 @@ namespace OcrTranslator.Platform
             }
         }
 
+        private int _idleTickCount;
         private void IdleTick()
         {
             if (_closed || _hWnd == IntPtr.Zero) { StopTimers(); return; }
 
-            N.SetWindowPos(_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            DismissShellFlyouts();
+            if (++_idleTickCount % 8 == 0)
+            {
+                N.SetWindowPos(_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                DismissShellFlyouts();
+            }
             TryDetectUnderCursor();
 
             if (_dirty)
@@ -628,7 +629,8 @@ namespace OcrTranslator.Platform
         {
             try
             {
-                string proc = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName;
+                using var process = System.Diagnostics.Process.GetProcessById((int)pid);
+                string proc = process.ProcessName;
                 if (proc is "StartMenuExperienceHost" or "ShellExperienceHost" or "SearchHost" or "TextInputHost")
                 {
                     N.PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);    // WM_CLOSE
@@ -717,7 +719,6 @@ namespace OcrTranslator.Platform
             _hasAuto = true;
             if (changed)
             {
-                Logger.Info("CaptureWindow", $"自动选区: ({ax},{ay}) {aw}x{ah}");
                 _dirty = true;
             }
         }
@@ -752,15 +753,8 @@ namespace OcrTranslator.Platform
 
             Logger.Info("CaptureWindow", $"裁剪: ({px},{py}) {pw}x{ph}");
 
-            byte[] cropped;
-            using (var ms = new MemoryStream(_screenBytes))
-            using (var bmp = new System.Drawing.Bitmap(ms))
-            using (var part = bmp.Clone(new System.Drawing.Rectangle(px, py, pw, ph), bmp.PixelFormat))
-            using (var outMs = new MemoryStream())
-            {
-                part.Save(outMs, System.Drawing.Imaging.ImageFormat.Png);
-                cropped = outMs.ToArray();
-            }
+            // 直接从 _hdcOrig 物理像素 BitBlt 裁剪到选区小位图，只编码一次选区 PNG（避免整屏 PNG 二次解码）
+            byte[] cropped = CropRegionToPng(px, py, pw, ph);
 
             Logger.Info("CaptureWindow", $"裁剪完成: {cropped.Length} bytes");
 
@@ -827,14 +821,29 @@ namespace OcrTranslator.Platform
             if (_pDirty != IntPtr.Zero) { Marshal.FreeHGlobal(_pDirty); _pDirty = IntPtr.Zero; }
         }
 
-        private static IntPtr PngToHBitmap(byte[] png, int w, int h)
+        /// <summary>直接从缓存的原屏 DC 裁剪选区位图并编码为 PNG，零整屏编解码开销。</summary>
+        private byte[] CropRegionToPng(int px, int py, int pw, int ph)
         {
-            using var ms = new MemoryStream(png);
-            using var bmp = new System.Drawing.Bitmap(ms);
-            using var bmp32 = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-            using var g = System.Drawing.Graphics.FromImage(bmp32);
-            g.DrawImage(bmp, 0, 0, w, h);
-            return bmp32.GetHbitmap();
+            IntPtr hCropDC = N.CreateCompatibleDC(_hdcScreen);
+            IntPtr hCropBmp = N.CreateCompatibleBitmap(_hdcScreen, pw, ph);
+            IntPtr hOld = N.SelectObject(hCropDC, hCropBmp);
+            try
+            {
+                N.BitBlt(hCropDC, 0, 0, pw, ph, _hdcOrig, px, py, 0x00CC0020);
+                N.SelectObject(hCropDC, hOld);
+                hOld = IntPtr.Zero;
+
+                using var bmp = System.Drawing.Image.FromHbitmap(hCropBmp);
+                using var outMs = new MemoryStream();
+                bmp.Save(outMs, System.Drawing.Imaging.ImageFormat.Png);
+                return outMs.ToArray();
+            }
+            finally
+            {
+                if (hOld != IntPtr.Zero) N.SelectObject(hCropDC, hOld);
+                N.DeleteObject(hCropBmp);
+                N.DeleteDC(hCropDC);
+            }
         }
 
         private static IntPtr DupBitmap(IntPtr src, int w, int h)
