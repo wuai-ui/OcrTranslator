@@ -76,6 +76,11 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
 
+    public const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+
     // ── GDI 截图 ────────────────────────────────────────────
     [DllImport("user32.dll")]
     public static extern IntPtr GetDC(IntPtr hWnd);

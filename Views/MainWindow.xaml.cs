@@ -289,12 +289,17 @@ namespace OcrTranslator.Views
 
             try
             {
-                // 如果是从主窗口点击按钮触发，先隐藏主窗口再截屏，避免把自身界面截进去
+                // 如果是从主窗口点击按钮触发，先禁用 DWM 淡出动画瞬间隐藏再截屏，消除残影与闪烁
                 bool wasVisible = this.AppWindow.IsVisible;
                 if (wasVisible)
                 {
+                    IntPtr selfHwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+                    int disable = 1;
+                    NativeMethods.DwmSetWindowAttribute(selfHwnd, NativeMethods.DWMWA_TRANSITIONS_FORCEDISABLED, ref disable, sizeof(int));
                     this.AppWindow.Hide();
-                    await Task.Delay(60);
+                    await Task.Delay(20);
+                    disable = 0;
+                    NativeMethods.DwmSetWindowAttribute(selfHwnd, NativeMethods.DWMWA_TRANSITIONS_FORCEDISABLED, ref disable, sizeof(int));
                 }
 
                 using var screen = _screenCapture.CaptureAtCursor();
