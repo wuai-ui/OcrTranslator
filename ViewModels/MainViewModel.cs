@@ -10,7 +10,7 @@ using OcrTranslator.Services;
 namespace OcrTranslator.ViewModels;
 
 /// <summary>
-/// 主窗口视图模型：承载可测试的翻译业务与 UI 状态。
+/// 主窗口视图模型：承载可测试的翻译业务与全部 UI 状态（耗时/字数/方向/内联加载进度）。
 /// 平台互操作（截图/热键/剪贴板/TTS 播放）留在 View code-behind，
 /// 通过更新本 VM 的属性驱动 UI（x:Bind 双向绑定）。
 /// </summary>
@@ -23,28 +23,58 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel(ITranslator translator, SettingsService settings)
     {
         _translator = translator;
+        _settings = settings;
         OriginalText = string.Empty;
         TranslatedText = string.Empty;
         OcrElapsed = string.Empty;
         TranslateElapsed = string.Empty;
+        TranslateDirection = string.Empty;
+        OriginalStats = string.Empty;
+        TranslatedStats = string.Empty;
+        OcrStatusText = string.Empty;
         SpeakLabel = "朗读";
-        _settings = settings;
     }
 
     /// <summary>OCR 原文（可编辑，TwoWay 绑定）。</summary>
     [ObservableProperty] public partial string OriginalText { get; set; }
 
-    /// <summary>翻译译文（只读显示）。</summary>
+    /// <summary>翻译译文（可编辑，TwoWay 绑定）。</summary>
     [ObservableProperty] public partial string TranslatedText { get; set; }
+
+    /// <summary>原文变化时自动更新字数统计。</summary>
+    partial void OnOriginalTextChanged(string value)
+        => OriginalStats = FormatStats(value);
+
+    /// <summary>译文变化时自动更新字数统计。</summary>
+    partial void OnTranslatedTextChanged(string value)
+        => TranslatedStats = FormatStats(value);
 
     /// <summary>翻译失败通知（错误消息走 View 层 InfoBar，不写入译文框）。</summary>
     public event Action<string>? TranslateFailed;
 
-    /// <summary>OCR 耗时标签。</summary>
+    /// <summary>OCR 耗时徽章文本（如 "185 ms"）。</summary>
     [ObservableProperty] public partial string OcrElapsed { get; set; }
 
-    /// <summary>翻译耗时标签。</summary>
+    /// <summary>翻译耗时徽章文本（如 "240 ms"）。</summary>
     [ObservableProperty] public partial string TranslateElapsed { get; set; }
+
+    /// <summary>翻译方向徽章（如 "EN → ZH"）。</summary>
+    [ObservableProperty] public partial string TranslateDirection { get; set; }
+
+    /// <summary>原文字数统计。</summary>
+    [ObservableProperty] public partial string OriginalStats { get; set; }
+
+    /// <summary>译文字数统计。</summary>
+    [ObservableProperty] public partial string TranslatedStats { get; set; }
+
+    /// <summary>是否正在执行 OCR 识别（驱动原文栏内联进度条与取消条）。</summary>
+    [ObservableProperty] public partial bool IsRecognizing { get; set; }
+
+    /// <summary>OCR 进行中的状态描述。</summary>
+    [ObservableProperty] public partial string OcrStatusText { get; set; }
+
+    /// <summary>是否正在翻译（驱动译文栏内联进度条，不再向译文框写入脏文字）。</summary>
+    [ObservableProperty] public partial bool IsTranslating { get; set; }
 
     /// <summary>是否正在朗读。</summary>
     [ObservableProperty] public partial bool IsSpeaking { get; set; }
@@ -74,12 +104,11 @@ public partial class MainViewModel : ObservableObject
             try { old.Cancel(); } catch { }
             old.Dispose();
         }
+        IsTranslating = false;
     }
 
     private async Task TranslateCoreAsync(string text)
     {
-        // 守卫只判空：占位符/错误信息不再写入文本框（走 InfoBar），
-        // 真实内容（含括号开头）一律允许翻译
         if (string.IsNullOrWhiteSpace(text)) return;
 
         // 取消前一次尚未返回的翻译，避免旧结果晚到覆盖最新译文
@@ -91,11 +120,13 @@ public partial class MainViewModel : ObservableObject
             prev.Dispose();
         }
 
-        TranslatedText = "翻译中...";
+        string toLang = LanguageDetector.TranslateTarget(text);
+        TranslateDirection = toLang == "zh" ? "EN → ZH" : "ZH → EN";
         TranslateElapsed = string.Empty;
+        IsTranslating = true;
+
         try
         {
-            string toLang = LanguageDetector.TranslateTarget(text);
             var sw = Stopwatch.StartNew();
             string trans = await _translator.TranslateAsync(text, toLang, cts.Token);
             sw.Stop();
@@ -107,14 +138,32 @@ public partial class MainViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            // 被新翻译请求取代或主动取消，不提示错误
+            // 被新翻译请求取代或主动取消
         }
         catch (Exception ex)
         {
             if (cts.IsCancellationRequested) return;
-            TranslatedText = string.Empty;
             TranslateElapsed = string.Empty;
             TranslateFailed?.Invoke(ex.Message);
         }
+        finally
+        {
+            if (ReferenceEquals(_translateCts, cts))
+                IsTranslating = false;
+        }
+    }
+
+    private static string FormatStats(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        int chars = 0;
+        int lines = 1;
+        foreach (char c in text)
+        {
+            if (c == '\n') lines++;
+            else if (!char.IsWhiteSpace(c)) chars++;
+        }
+        if (chars == 0) return string.Empty;
+        return lines > 1 ? $"{chars} 字 · {lines} 行" : $"{chars} 字";
     }
 }

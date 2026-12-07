@@ -81,8 +81,7 @@ namespace OcrTranslator.Views
 
             InitializeComponent();
 
-            // Mica 背景 + 主题同步
-            SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop();
+            // 极简纯色分层表面（去毛玻璃） + 主题同步
             if (this.Content is FrameworkElement root) _theme.ApplyTo(root);
 
             ExtendsContentIntoTitleBar = true;

@@ -4,18 +4,18 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:OcrTranslator.ViewModels"
-    Title="凝光 OCR v5.5.7 - 控制中心">
+    Title="凝光 OCR - 控制中心">
 
     <Grid Background="{ThemeResource WindowBackgroundBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="32"/>
+            <RowDefinition Height="38"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Grid x:Name="AppTitleBar" Grid.Row="0" Background="Transparent">
-            <TextBlock Text="控制中心" VerticalAlignment="Center" Margin="12,0,0,0"
-                       FontSize="12" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}"/>
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Background="{ThemeResource WindowBackgroundBrush}">
+            <TextBlock Text="控制中心" VerticalAlignment="Center" Margin="14,0,0,0"
+                       FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}"/>
         </Grid>
 
         <!-- IsSettingsVisible=False：隐藏 NavigationView 内置的底部"设置"齿轮 -->
