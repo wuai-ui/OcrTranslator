@@ -6,9 +6,12 @@ namespace OcrTranslator.Services;
 /// </summary>
 public sealed class SettingsService
 {
-    // ── 引擎路由与 OpenAI 兼容 / 本地 Ollama 配置 ────────────
-    /// <summary>OCR 引擎：auto（有百度密钥用百度，否则自动降级 Windows 离线）/ baidu / windows。</summary>
+    // ── 引擎路由与离线 OCR / OpenAI 兼容配置 ────────────────
+    /// <summary>OCR 引擎：auto（智能：通用优先本地已下模型，结构化走百度，无密钥兜底系统离线）/ rapid（PP-OCRv6 离线）/ baidu / windows。</summary>
     public string OcrProvider { get => AppSettings.GetString("OcrProvider", "auto") ?? "auto"; set => AppSettings.Set("OcrProvider", value); }
+
+    /// <summary>离线 PP-OCRv6 模型档位：small（约 31MB，均衡快速，推荐）/ medium（约 138MB，最高精度）。</summary>
+    public string OfflineOcrTier { get => AppSettings.GetString("OfflineOcrTier", OfflineModelManager.TierSmall) ?? OfflineModelManager.TierSmall; set => AppSettings.Set("OfflineOcrTier", value); }
 
     /// <summary>翻译引擎：baidu / openai（支持本地 Ollama 或任意云端 OpenAI 兼容 API）。</summary>
     public string TranslateProvider { get => AppSettings.GetString("TranslateProvider", "baidu") ?? "baidu"; set => AppSettings.Set("TranslateProvider", value); }

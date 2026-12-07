@@ -19,6 +19,9 @@ namespace OcrTranslator.Views
         private readonly SettingsService _settings;
         private readonly StartupService _startup;
         private readonly ThemeService _theme;
+        private readonly OfflineModelManager _offlineModels;
+        private readonly RapidOcrLocalEngine _rapidOcr;
+        private System.Threading.CancellationTokenSource _modelDownloadCts;
 
         /// <summary>设置页数据（模式/字体开关、字体搜索）。</summary>
         public SettingsViewModel Vm { get; }
@@ -77,6 +80,8 @@ namespace OcrTranslator.Views
             _settings = App.Services.GetService<SettingsService>();
             _startup = App.Services.GetService<StartupService>();
             _theme = App.Services.GetService<ThemeService>();
+            _offlineModels = App.Services.GetService<OfflineModelManager>();
+            _rapidOcr = App.Services.GetService<RapidOcrLocalEngine>();
             Vm = new SettingsViewModel();
 
             InitializeComponent();
@@ -116,6 +121,13 @@ namespace OcrTranslator.Views
                 }
                 UnhookKeyboard();
 
+                if (_modelDownloadCts != null)
+                {
+                    try { _modelDownloadCts.Cancel(); } catch { }
+                    _modelDownloadCts.Dispose();
+                    _modelDownloadCts = null;
+                }
+
                 // 从主题服务注销，避免对已关闭窗口的元素设置 RequestedTheme
                 if (this.Content is FrameworkElement closedRoot) _theme.RemoveRoot(closedRoot);
             };
@@ -145,8 +157,13 @@ namespace OcrTranslator.Views
         private void LoadSettings()
         {
             // 引擎选择
+            _isLoading = true;
             SelectComboByTag(OcrProviderComboBox, _settings.OcrProvider, "auto");
+            SelectComboByTag(OfflineTierComboBox, _settings.OfflineOcrTier, OfflineModelManager.TierSmall);
             SelectComboByTag(TranslateProviderComboBox, _settings.TranslateProvider, "baidu");
+            _isLoading = false;
+            RefreshOfflineModelStatus();
+
             OpenAiBaseUrlBox.Text = _settings.OpenAiBaseUrl;
             OpenAiModelBox.Text = _settings.OpenAiModel;
             OpenAiApiKeyBox.Password = _settings.OpenAiApiKey;
@@ -467,6 +484,88 @@ namespace OcrTranslator.Views
             if (combo.Items.Count > 0) combo.SelectedIndex = 0;
         }
 
+        private string GetSelectedOfflineTier()
+            => (OfflineTierComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? OfflineModelManager.TierSmall;
+
+        private void RefreshOfflineModelStatus()
+        {
+            if (OfflineModelStatusText == null || _offlineModels == null) return;
+            string tier = GetSelectedOfflineTier();
+            bool ready = _offlineModels.IsReady(tier);
+            OfflineModelStatusText.Text = _offlineModels.GetStatusText(tier);
+            if (DownloadModelBtn != null)
+                DownloadModelBtn.Content = ready ? "已就绪" : "下载模型";
+            if (DeleteModelBtn != null)
+                DeleteModelBtn.IsEnabled = ready;
+        }
+
+        private void OfflineTierComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isLoading) return;
+            RefreshOfflineModelStatus();
+        }
+
+        private async void DownloadModelBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (_modelDownloadCts != null)
+            {
+                // 再次点击即取消下载
+                try { _modelDownloadCts.Cancel(); } catch { }
+                return;
+            }
+
+            string tier = GetSelectedOfflineTier();
+            if (_offlineModels.IsReady(tier))
+            {
+                RefreshOfflineModelStatus();
+                return;
+            }
+
+            _modelDownloadCts = new System.Threading.CancellationTokenSource();
+            var cts = _modelDownloadCts;
+            DownloadModelBtn.Content = "取消下载";
+            DeleteModelBtn.IsEnabled = false;
+            OfflineTierComboBox.IsEnabled = false;
+
+            var progress = new Progress<string>(msg =>
+            {
+                DispatcherQueue.TryEnqueue(() => OfflineModelStatusText.Text = msg);
+            });
+
+            try
+            {
+                await _offlineModels.EnsureDownloadedAsync(tier, progress, cts.Token);
+                _settings.OfflineOcrTier = tier;
+                _rapidOcr.ResetSession();
+                RefreshOfflineModelStatus();
+            }
+            catch (OperationCanceledException)
+            {
+                OfflineModelStatusText.Text = "已取消下载";
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Settings", "下载 PP-OCRv6 模型失败", ex);
+                OfflineModelStatusText.Text = $"下载失败：{ex.Message}";
+            }
+            finally
+            {
+                if (ReferenceEquals(_modelDownloadCts, cts))
+                    _modelDownloadCts = null;
+                cts.Dispose();
+                OfflineTierComboBox.IsEnabled = true;
+                RefreshOfflineModelStatus();
+            }
+        }
+
+        private void DeleteModelBtn_Click(object sender, RoutedEventArgs e)
+        {
+            string tier = GetSelectedOfflineTier();
+            _rapidOcr.ResetSession();
+            _offlineModels.DeleteModels(tier);
+            RefreshOfflineModelStatus();
+        }
+
         private void SaveSettings_Click(object sender, RoutedEventArgs e)
         {
             Logger.Info("Settings", "保存设置...");
@@ -474,6 +573,12 @@ namespace OcrTranslator.Views
 
             if (OcrProviderComboBox.SelectedItem is ComboBoxItem ocrProv && ocrProv.Tag != null)
                 _settings.OcrProvider = ocrProv.Tag.ToString();
+            string newTier = GetSelectedOfflineTier();
+            if (_settings.OfflineOcrTier != newTier)
+            {
+                _settings.OfflineOcrTier = newTier;
+                _rapidOcr.ResetSession();
+            }
             if (TranslateProviderComboBox.SelectedItem is ComboBoxItem transProv && transProv.Tag != null)
                 _settings.TranslateProvider = transProv.Tag.ToString();
 

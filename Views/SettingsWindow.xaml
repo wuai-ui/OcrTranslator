@@ -81,12 +81,32 @@
                         <TextBlock Text="引擎与密钥配置" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
 
                         <controls:SettingsCard Header="OCR 识别引擎"
-                                               Description="自动模式在未配置百度密钥时自动使用 Windows 系统离线 OCR（零体积依赖）">
-                            <ComboBox x:Name="OcrProviderComboBox" MinWidth="220">
-                                <ComboBoxItem Content="自动（优先百度，无密钥离线兜底）" Tag="auto"/>
+                                               Description="智能模式：通用截图优先使用已下载的本地 PP-OCRv6（毫秒级离线），证件/票据走百度云端，无密钥兜底系统离线">
+                            <ComboBox x:Name="OcrProviderComboBox" MinWidth="240">
+                                <ComboBoxItem Content="智能（通用本地离线 + 票据走百度）" Tag="auto"/>
+                                <ComboBoxItem Content="本地高精度离线 OCR（PP-OCRv6）" Tag="rapid"/>
                                 <ComboBoxItem Content="百度云端 OCR（17 种模式）" Tag="baidu"/>
-                                <ComboBoxItem Content="Windows 系统离线 OCR（免密钥）" Tag="windows"/>
+                                <ComboBoxItem Content="Windows 系统离线 OCR（零下载）" Tag="windows"/>
                             </ComboBox>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard Header="本地离线模型（飞桨 PP-OCRv6）"
+                                               Description="单模型覆盖中/英/日及 46 种拉丁语，纯 CPU 跑 ONNX Runtime（从 ModelScope 国内源下载）">
+                            <StackPanel Spacing="8" Width="428">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <ComboBox x:Name="OfflineTierComboBox" Width="250" SelectionChanged="OfflineTierComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="PP-OCRv6 Small（~31 MB · 推荐）" Tag="small"/>
+                                        <ComboBoxItem Content="PP-OCRv6 Medium（~138 MB · 高精度）" Tag="medium"/>
+                                    </ComboBox>
+                                    <Button x:Name="DownloadModelBtn" Content="下载模型" Click="DownloadModelBtn_Click"
+                                            Background="{ThemeResource AccentBrush}" Foreground="{ThemeResource TextOnAccentBrush}"
+                                            CornerRadius="6" Padding="12,5"/>
+                                    <Button x:Name="DeleteModelBtn" Content="清理" Click="DeleteModelBtn_Click"
+                                            CornerRadius="6" Padding="10,5"/>
+                                </StackPanel>
+                                <TextBlock x:Name="OfflineModelStatusText" Text="状态检查中…" FontSize="12"
+                                           Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
                         </controls:SettingsCard>
 
                         <controls:SettingsCard Header="翻译引擎"

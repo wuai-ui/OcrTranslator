@@ -119,14 +119,21 @@ public partial class App : Application
         RegisterBaiduClient("baidu-trans", TimeSpan.FromSeconds(12));
         RegisterBaiduClient("baidu-tts", TimeSpan.FromSeconds(15));
         RegisterBaiduClient("openai-trans", TimeSpan.FromSeconds(60));
+        services.AddHttpClient("model-download", c =>
+        {
+            c.Timeout = TimeSpan.FromMinutes(10);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("OcrTranslator/5.6");
+        }).ConfigurePrimaryHttpMessageHandler(CreatePrimaryHandler);
 
         // 基础设施
         services.AddSingleton<SettingsService>();
         services.AddSingleton<ThemeService>();
+        services.AddSingleton<OfflineModelManager>();
 
-        // 引擎实现 + 动态路由（支持百度云端 / Windows 原生离线 OCR / OpenAI 兼容或本地 Ollama 翻译）
+        // 引擎实现 + 动态路由（支持 PP-OCRv6 高精度本地离线 / 百度云端 / Windows 原生离线 / OpenAI 兼容翻译）
         services.AddSingleton<IBaiduTokenProvider, BaiduTokenProvider>();
         services.AddSingleton<BaiduOcrEngine>();
+        services.AddSingleton<RapidOcrLocalEngine>();
         services.AddSingleton<WindowsNativeOcrEngine>();
         services.AddSingleton<IOcrEngine, OcrEngineRouter>();
 
