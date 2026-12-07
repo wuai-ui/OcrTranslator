@@ -1,17 +1,17 @@
 ---
 name: ocr-translator-dev
-description: 凝光 OCR v5.3（WinUI 3 + .NET 10）项目开发规范与新增功能指南。触发：在本项目新增功能、修改代码、了解架构与规范时。
+description: 凝光 OCR v5.6（WinUI 3 + .NET 10）项目开发规范、极简 UI 审美指南与新增功能手册。触发：在本项目新增功能、修改代码、优化界面或了解架构与规范时。
 ---
 
-# 凝光 OCR v5.3 开发指南
+# 凝光 OCR v5.6 开发与 UI 规范指南
 
 本 skill 指导如何在此项目中正确开发，避免重蹈已知坑。完整背景见仓库 `README.md`。
 
 ## 一、项目概览
 
-- 技术栈：.NET 10 + WinUI 3 + Windows App SDK 1.7 + 未打包便携部署（`WindowsPackageType=None`，框架依赖）
-- 架构：单项目内分层 + DI 容器 + 渐进式 MVVM（CommunityToolkit.Mvvm）
-- 配置/日志：`%LOCALAPPDATA%\GeekOCR_v4`（与 v3 隔离）
+- 技术栈：.NET 10 + WinUI 3 + Windows App SDK 2.5.1 + 未打包便携部署（`WindowsPackageType=None`，框架依赖）
+- 架构：单项目内分层 + DI 容器 + 渐进式 MVVM（CommunityToolkit.Mvvm）+ 多引擎路由（`OcrEngineRouter` / `TranslatorRouter`）
+- 配置/日志：`%LOCALAPPDATA%\GeekOCR_v4`（密钥使用 Windows DPAPI 当前用户加密，原子写盘）
 - 目录：`Abstractions / Models / Services / Platform / ViewModels / Views / Styles`
 
 ## 二、★ 编译铁律（最重要）
@@ -36,10 +36,14 @@ description: 凝光 OCR v5.3（WinUI 3 + .NET 10）项目开发规范与新增�
 5. **配置读写**：用 `SettingsService` 强类型属性（底层 `AppSettings`），勿直接散用 `AppSettings.Set`。
 6. **写盘批量**：循环里调 `Set` 必须 `AppSettings.BeginBatch()`/`EndBatch()` 包裹（计数式，支持嵌套）。典型：保存字体列表、窗口关闭保存多个状态。
 7. **用户提示用 InfoBar**（`ShowInfo(InfoBarSeverity, msg)`），**禁止把提示塞进译文/原文文本框**覆盖业务内容。
-8. **颜色 token 化**：用 `Styles/Colors.xaml` 的 `{ThemeResource XxxBrush}`（亮/暗双色值），**禁止硬编码 `#FFxxxxxx`**。
+8. **极简去毛玻璃 UI 审美规范（v5.6 起）**：
+   - **禁止毛玻璃**：不使用 `MicaBackdrop` / `DesktopAcrylicBackdrop`，统一使用 `Styles/Colors.xaml` 定义的纯色分层表面（Canvas → Card → PaneHeader）+ 1px 精细边框建立层级；
+   - **克制配色**：全窗口仅主操作 CTA（截图识别）使用单一主强调色（`AccentBrush`），禁止把次要工具栏按钮做成五颜六色的彩色药丸；低频系统/栏头操作统一用 `GhostIconButton` / `GhostToggleButton`；
+   - **非侵入反馈与真取消**：长耗时操作一律走主窗口内联进度条（`ProgressBar`）+ 真 `CancellationTokenSource` 支持 `ESC` 取消，禁止再引入独立的模态/置顶 LoadingWindow 弹窗抢焦点；
+   - **标题栏规范**：拖拽区与右侧操作按钮分列隔离，仅对拖拽区调 `SetTitleBar(...)`，且标题栏系统按钮颜色必须监听 `ActualThemeChanged` 实时同步。
 9. **主题跟随系统**：`ThemeService` 管理三态（亮/暗/自动），勿在某元素强制 `RequestedTheme="Light"`。
-10. **Win32 PInvoke 集中** `Platform/Win32/NativeMethods.cs`（截图/剪贴板/窗口前置）。**截图引擎 `Platform/CaptureWindow.cs` 保持纯 Win32 物理像素，勿改**（DPI 多屏兼容靠它）。
-11. **安全**：API 密钥走配置（settings.json），**严禁硬编码**（v4 已清除 v3 的硬编码 AppID/SecretKey）。
+10. **Win32 PInvoke 与物理像素截图**：PInvoke 集中于 `Platform/Win32/NativeMethods.cs`；截图链路采用原生 `HBITMAP` 零整屏 PNG 编解码直通（`ScreenCaptureService` → `CaptureWindow`），仅在选区确认时对裁剪区编码一次。
+11. **安全与配置**：API 密钥走 `AppSettings.GetSecret/SetSecret`（Windows DPAPI 本机用户级加密，兼容老明文）并原子写盘，**严禁硬编码**。
 
 ## 四、如何新增功能（场景化）
 
@@ -99,16 +103,16 @@ description: 凝光 OCR v5.3（WinUI 3 + .NET 10）项目开发规范与新增�
 
 ## 六、目录约定
 
-```
-Abstractions/  接口（IOcrEngine/ITranslator/ISpeechSynthesizer/IBaiduTokenProvider）
-Models/        数据（OcrMode/VoiceInfo/VoiceCatalog/AppTheme）
-Services/      业务+平台服务（百度三引擎/Token/Settings/Theme/Hotkey/Clipboard/ScreenCapture/Startup/WindowPlacement/AppSettings/Logger/LanguageDetector）
-Platform/      Win32（CaptureWindow 截图引擎 + Win32/NativeMethods）
-ViewModels/    MVVM（MainViewModel，[ObservableProperty]/[RelayCommand]）
-Views/         XAML 窗口（MainWindow/SettingsWindow/LoadingWindow）
-Styles/        Colors/Controls/Fonts/Theme 资源字典
-Assets/        图标(app.ico + 6 尺寸 PNG) + Lottie/GIF
-```
+| 视角/目录 | 说明 |
+|---|---|
+| `Abstractions/` | 接口（`IOcrEngine`/`ITranslator`/`ISpeechSynthesizer`/`IBaiduTokenProvider`） |
+| `Models/` | 数据（`OcrMode`/`VoiceInfo`/`VoiceCatalog`/`AppTheme`） |
+| `Services/` | 百度三引擎、Windows 原生离线 OCR、OpenAI 兼容翻译、引擎路由器（`OcrEngineRouter`/`TranslatorRouter`）、图片压缩与排版、Token/Settings/Theme/Hotkey/Clipboard/ScreenCapture/Startup/WindowPlacement/AppSettings/Logger/LanguageDetector |
+| `Platform/` | Win32（`CaptureWindow` 物理像素分层截图引擎 + `Win32/NativeMethods`） |
+| `ViewModels/` | MVVM（`MainViewModel`/`SettingsViewModel`，`[ObservableProperty]`/`[RelayCommand]`） |
+| `Views/` | XAML 窗口（`MainWindow`/`SettingsWindow`） |
+| `Styles/` | `Colors`/`Controls`/`Fonts`/`Theme` 极简纯色分层资源字典 |
+| `Assets/` | 图标（`app.ico` + 6 尺寸 PNG） |
 
 ## 七、提交与发布
 
