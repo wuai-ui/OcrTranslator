@@ -144,6 +144,13 @@ namespace OcrTranslator.Views
 
         private void LoadSettings()
         {
+            // 引擎选择
+            SelectComboByTag(OcrProviderComboBox, _settings.OcrProvider, "auto");
+            SelectComboByTag(TranslateProviderComboBox, _settings.TranslateProvider, "baidu");
+            OpenAiBaseUrlBox.Text = _settings.OpenAiBaseUrl;
+            OpenAiModelBox.Text = _settings.OpenAiModel;
+            OpenAiApiKeyBox.Password = _settings.OpenAiApiKey;
+
             OcrApiKeyBox.Text = _settings.OcrApiKey;
             OcrSecretKeyBox.Password = _settings.OcrSecretKey;
             VoiceApiKeyBox.Text = _settings.VoiceApiKey;
@@ -438,10 +445,41 @@ namespace OcrTranslator.Views
             };
         }
 
+        private static void SelectComboByTag(ComboBox combo, string tag, string fallbackTag)
+        {
+            if (combo == null) return;
+            for (int i = 0; i < combo.Items.Count; i++)
+            {
+                if ((combo.Items[i] as ComboBoxItem)?.Tag?.ToString() == tag)
+                {
+                    combo.SelectedIndex = i;
+                    return;
+                }
+            }
+            for (int i = 0; i < combo.Items.Count; i++)
+            {
+                if ((combo.Items[i] as ComboBoxItem)?.Tag?.ToString() == fallbackTag)
+                {
+                    combo.SelectedIndex = i;
+                    return;
+                }
+            }
+            if (combo.Items.Count > 0) combo.SelectedIndex = 0;
+        }
+
         private void SaveSettings_Click(object sender, RoutedEventArgs e)
         {
             Logger.Info("Settings", "保存设置...");
             AppSettings.BeginBatch(); // 批量模式：避免大量 Set 频繁写盘导致卡顿
+
+            if (OcrProviderComboBox.SelectedItem is ComboBoxItem ocrProv && ocrProv.Tag != null)
+                _settings.OcrProvider = ocrProv.Tag.ToString();
+            if (TranslateProviderComboBox.SelectedItem is ComboBoxItem transProv && transProv.Tag != null)
+                _settings.TranslateProvider = transProv.Tag.ToString();
+
+            _settings.OpenAiBaseUrl = OpenAiBaseUrlBox.Text;
+            _settings.OpenAiModel = OpenAiModelBox.Text;
+            _settings.OpenAiApiKey = OpenAiApiKeyBox.Password;
 
             _settings.OcrApiKey = OcrApiKeyBox.Text;
             _settings.OcrSecretKey = OcrSecretKeyBox.Password;

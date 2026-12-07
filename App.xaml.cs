@@ -26,7 +26,7 @@ public partial class App : Application
     public App()
     {
         Logger.Info("App", "========================================");
-        Logger.Info("App", "凝光 OCR v5.5.7 应用启动");
+        Logger.Info("App", "凝光 OCR v5.6.0 应用启动");
         Logger.Info("App", $"日志目录: {Logger.GetLogDirectory()}");
         try
         {
@@ -118,15 +118,22 @@ public partial class App : Application
         RegisterBaiduClient("baidu-ocr", TimeSpan.FromSeconds(30));
         RegisterBaiduClient("baidu-trans", TimeSpan.FromSeconds(12));
         RegisterBaiduClient("baidu-tts", TimeSpan.FromSeconds(15));
+        RegisterBaiduClient("openai-trans", TimeSpan.FromSeconds(60));
 
         // 基础设施
         services.AddSingleton<SettingsService>();
         services.AddSingleton<ThemeService>();
 
-        // 百度引擎（接口 → 实现，未来可替换为其他引擎）
+        // 引擎实现 + 动态路由（支持百度云端 / Windows 原生离线 OCR / OpenAI 兼容或本地 Ollama 翻译）
         services.AddSingleton<IBaiduTokenProvider, BaiduTokenProvider>();
-        services.AddSingleton<IOcrEngine, BaiduOcrEngine>();
-        services.AddSingleton<ITranslator, BaiduTranslator>();
+        services.AddSingleton<BaiduOcrEngine>();
+        services.AddSingleton<WindowsNativeOcrEngine>();
+        services.AddSingleton<IOcrEngine, OcrEngineRouter>();
+
+        services.AddSingleton<BaiduTranslator>();
+        services.AddSingleton<OpenAiCompatibleTranslator>();
+        services.AddSingleton<ITranslator, TranslatorRouter>();
+
         services.AddSingleton<ISpeechSynthesizer, BaiduSpeechSynthesizer>();
 
         // 平台服务

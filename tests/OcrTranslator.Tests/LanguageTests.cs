@@ -152,3 +152,25 @@ public class OcrLayoutFormatterTests
         Assert.Equal("Line 1\nLine 2", OcrLayoutFormatter.Format(lines));
     }
 }
+
+public class LlmOutputCleanerTests
+{
+    [Fact]
+    public void BuildUrl_AppendsV1AndChatCompletions()
+        => Assert.Equal("http://127.0.0.1:11434/v1/chat/completions", LlmOutputCleaner.BuildChatCompletionsUrl("http://127.0.0.1:11434"));
+
+    [Fact]
+    public void BuildUrl_PreservesExistingV1()
+        => Assert.Equal("http://127.0.0.1:11434/v1/chat/completions", LlmOutputCleaner.BuildChatCompletionsUrl("http://127.0.0.1:11434/v1/"));
+
+    [Fact]
+    public void BuildUrl_PreservesFullEndpoint()
+        => Assert.Equal("https://api.example.com/v1/chat/completions", LlmOutputCleaner.BuildChatCompletionsUrl("https://api.example.com/v1/chat/completions"));
+
+    [Fact]
+    public void CleanTranslationOutput_StripsThinkTags()
+    {
+        string raw = "<think>分析语境与术语…</think>\n你好，世界！";
+        Assert.Equal("你好，世界！", LlmOutputCleaner.CleanTranslationOutput(raw));
+    }
+}

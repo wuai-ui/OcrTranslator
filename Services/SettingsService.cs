@@ -6,6 +6,17 @@ namespace OcrTranslator.Services;
 /// </summary>
 public sealed class SettingsService
 {
+    // ── 引擎路由与 OpenAI 兼容 / 本地 Ollama 配置 ────────────
+    /// <summary>OCR 引擎：auto（有百度密钥用百度，否则自动降级 Windows 离线）/ baidu / windows。</summary>
+    public string OcrProvider { get => AppSettings.GetString("OcrProvider", "auto") ?? "auto"; set => AppSettings.Set("OcrProvider", value); }
+
+    /// <summary>翻译引擎：baidu / openai（支持本地 Ollama 或任意云端 OpenAI 兼容 API）。</summary>
+    public string TranslateProvider { get => AppSettings.GetString("TranslateProvider", "baidu") ?? "baidu"; set => AppSettings.Set("TranslateProvider", value); }
+
+    public string OpenAiBaseUrl { get => AppSettings.GetString("OpenAiBaseUrl", "http://127.0.0.1:11434/v1") ?? "http://127.0.0.1:11434/v1"; set => AppSettings.Set("OpenAiBaseUrl", value); }
+    public string OpenAiApiKey { get => AppSettings.GetSecret("OpenAiApiKey"); set => AppSettings.SetSecret("OpenAiApiKey", value); }
+    public string OpenAiModel { get => AppSettings.GetString("OpenAiModel", "translategemma:4b") ?? "translategemma:4b"; set => AppSettings.Set("OpenAiModel", value); }
+
     // ── 百度 API 凭证（DPAPI 本机用户级加密，自动兼容旧明文） ──
     public string OcrApiKey { get => AppSettings.GetSecret("OcrApiKey"); set => AppSettings.SetSecret("OcrApiKey", value); }
     public string OcrSecretKey { get => AppSettings.GetSecret("OcrSecretKey"); set => AppSettings.SetSecret("OcrSecretKey", value); }
