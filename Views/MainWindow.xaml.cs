@@ -178,11 +178,12 @@ namespace OcrTranslator.Views
 
             _mediaPlayer.MediaEnded += (s, e) => { DispatcherQueue.TryEnqueue(PlayNextChunk); };
 
-            // 启动后延迟 1 秒后台静默预热 Token 与 TLS 连接，消除首识鉴权延迟
+            // 启动后延迟 1 秒后台静默预热百度 Token/TLS 连接与已下载的本地 PP-OCRv6 会话，消除首识冷启动延迟
             _ = Task.Run(async () =>
             {
                 await Task.Delay(1000);
                 await _tokenProvider.WarmupAsync();
+                await _rapidOcr.WarmupIfReadyAsync();
             });
 
             Logger.Info("MainWindow", "MainWindow 初始化完成");
