@@ -13,22 +13,32 @@ public sealed class OcrEngineRouter : IOcrEngine
     private readonly SettingsService _settings;
     private readonly BaiduOcrEngine _baidu;
     private readonly RapidOcrLocalEngine _rapid;
+    private readonly OfflineTableOcrEngine _table;
     private readonly WindowsNativeOcrEngine _windows;
 
     public OcrEngineRouter(
         SettingsService settings,
         BaiduOcrEngine baidu,
         RapidOcrLocalEngine rapid,
+        OfflineTableOcrEngine table,
         WindowsNativeOcrEngine windows)
     {
         _settings = settings;
         _baidu = baidu;
         _rapid = rapid;
+        _table = table;
         _windows = windows;
     }
 
     public Task<string> RecognizeAsync(byte[] imageBytes, OcrMode mode, CancellationToken ct = default)
     {
+        // 专用模式优先直达对应引擎
+        if (mode.Category is OcrCategory.OfflineTableMd or OcrCategory.OfflineTableTsv)
+        {
+            Logger.Info("OcrRouter", $"使用离线表格引擎 ({mode.DisplayName})");
+            return _table.RecognizeAsync(imageBytes, mode, ct);
+        }
+
         string provider = _settings.OcrProvider;
 
         if (provider == "rapid")

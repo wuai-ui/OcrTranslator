@@ -16,6 +16,15 @@ public enum OcrCategory
     /// <summary>银行卡：按 result 字段结构化输出</summary>
     BankCard,
 
+    /// <summary>本地离线表格识别（SLANet-plus + PP-OCR），输出 Markdown 表格</summary>
+    OfflineTableMd,
+
+    /// <summary>本地离线表格识别（SLANet-plus + PP-OCR），输出 TSV 制表符（可直接粘贴进 Excel）</summary>
+    OfflineTableTsv,
+
+    /// <summary>视觉大模型 OCR（公式 LaTeX / 复杂多栏排版 / 手写转 Markdown）</summary>
+    VisionMarkdown,
+
 }
 
 /// <summary>
@@ -34,8 +43,11 @@ public static class OcrModes
 {
     public static readonly IReadOnlyList<OcrMode> All = new[]
     {
-        new OcrMode("通用-标准",    "general_basic",      OcrCategory.General,  "50000次/天"),
-        new OcrMode("通用-含位置",  "general",            OcrCategory.General,  "500次/天"),
+        new OcrMode("通用-标准",           "general_basic",     OcrCategory.General,         "50000次/天"),
+        new OcrMode("离线表格 (Markdown)", "offline_table_md",  OcrCategory.OfflineTableMd,  "本地离线 · 免费", Structured: true),
+        new OcrMode("离线表格 (粘Excel)",  "offline_table_tsv", OcrCategory.OfflineTableTsv, "本地离线 · 免费", Structured: true),
+        new OcrMode("公式/排版 (视觉模型)","vision_markdown",   OcrCategory.VisionMarkdown,  "OpenAI Vision",  Structured: true),
+        new OcrMode("通用-含位置",         "general",           OcrCategory.General,         "500次/天"),
         new OcrMode("高精-标准",    "accurate_basic",     OcrCategory.General,  "500次/天"),
         new OcrMode("高精-含位置",  "accurate",           OcrCategory.General,  "50次/天"),
         new OcrMode("网络图",       "webimage",           OcrCategory.General,  "500次/天"),

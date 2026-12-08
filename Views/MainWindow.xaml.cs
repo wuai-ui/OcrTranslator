@@ -32,6 +32,7 @@ namespace OcrTranslator.Views
         private readonly ThemeService _theme;
         private readonly IOcrEngine _ocrEngine;
         private readonly RapidOcrLocalEngine _rapidOcr;
+        private readonly OfflineTableOcrEngine _tableOcr;
         private readonly ITranslator _translator;
         private readonly ISpeechSynthesizer _speech;
         private readonly ScreenCaptureService _screenCapture;
@@ -82,6 +83,7 @@ namespace OcrTranslator.Views
             _theme = App.Services.GetService<ThemeService>()!;
             _ocrEngine = App.Services.GetService<IOcrEngine>()!;
             _rapidOcr = App.Services.GetService<RapidOcrLocalEngine>()!;
+            _tableOcr = App.Services.GetService<OfflineTableOcrEngine>()!;
             _translator = App.Services.GetService<ITranslator>()!;
             _speech = App.Services.GetService<ISpeechSynthesizer>()!;
             _screenCapture = App.Services.GetService<ScreenCaptureService>()!;
@@ -92,6 +94,10 @@ namespace OcrTranslator.Views
 
             Vm.TranslateFailed += msg => ShowInfo(InfoBarSeverity.Error, $"翻译失败：{msg}");
             _rapidOcr.StatusChanged += msg => DispatcherQueue.TryEnqueue(() =>
+            {
+                if (Vm.IsRecognizing) Vm.OcrStatusText = msg;
+            });
+            _tableOcr.StatusChanged += msg => DispatcherQueue.TryEnqueue(() =>
             {
                 if (Vm.IsRecognizing) Vm.OcrStatusText = msg;
             });
@@ -115,6 +121,7 @@ namespace OcrTranslator.Views
                 _mediaPlayer.Dispose();
                 CancelActiveOcr();
                 _rapidOcr.Dispose();
+                _tableOcr.Dispose();
                 _ttsCts?.Cancel();
                 _ttsCts?.Dispose();
                 Vm.CancelTranslation();

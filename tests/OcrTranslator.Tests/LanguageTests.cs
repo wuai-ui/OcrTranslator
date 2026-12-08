@@ -198,3 +198,57 @@ public class GoogleFreeTranslatorParseTests
         Assert.Equal("en", GoogleFreeTranslator.NormalizeTargetLang("en"));
     }
 }
+
+public class TableMarkdownBuilderTests
+{
+    [Fact]
+    public void Build_MarkdownTable_MatchesCellsCorrectly()
+    {
+        var tokens = new[] { "<tr>", "<td></td>", "<td></td>", "</tr>", "<tr>", "<td></td>", "<td></td>", "</tr>" };
+        var cells = new[]
+        {
+            new TableMarkdownBuilder.RectF(0, 0, 100, 40),
+            new TableMarkdownBuilder.RectF(100, 0, 200, 40),
+            new TableMarkdownBuilder.RectF(0, 40, 100, 80),
+            new TableMarkdownBuilder.RectF(100, 40, 200, 80),
+        };
+        var ocr = new[]
+        {
+            new TableMarkdownBuilder.OcrTextBox("名称", new TableMarkdownBuilder.RectF(10, 10, 60, 30)),
+            new TableMarkdownBuilder.OcrTextBox("耗时", new TableMarkdownBuilder.RectF(110, 10, 160, 30)),
+            new TableMarkdownBuilder.OcrTextBox("v5", new TableMarkdownBuilder.RectF(10, 50, 50, 70)),
+            new TableMarkdownBuilder.OcrTextBox("114ms", new TableMarkdownBuilder.RectF(110, 50, 170, 70)),
+        };
+
+        string md = TableMarkdownBuilder.Build(tokens, cells, ocr, asTsv: false);
+        Assert.Contains("| 名称 | 耗时 |", md);
+        Assert.Contains("| --- | --- |", md);
+        Assert.Contains("| v5 | 114ms |", md);
+
+        string tsv = TableMarkdownBuilder.Build(tokens, cells, ocr, asTsv: true);
+        Assert.Contains("名称\t耗时", tsv);
+        Assert.Contains("v5\t114ms", tsv);
+    }
+
+    [Fact]
+    public void Build_WithColSpan_ExpandsGrid()
+    {
+        var tokens = new[] { "<tr>", "<td", " colspan=\"2\"", ">", "</td>", "</tr>", "<tr>", "<td></td>", "<td></td>", "</tr>" };
+        var cells = new[]
+        {
+            new TableMarkdownBuilder.RectF(0, 0, 200, 40),
+            new TableMarkdownBuilder.RectF(0, 40, 100, 80),
+            new TableMarkdownBuilder.RectF(100, 40, 200, 80),
+        };
+        var ocr = new[]
+        {
+            new TableMarkdownBuilder.OcrTextBox("总标题", new TableMarkdownBuilder.RectF(60, 10, 140, 30)),
+            new TableMarkdownBuilder.OcrTextBox("A", new TableMarkdownBuilder.RectF(20, 50, 40, 70)),
+            new TableMarkdownBuilder.OcrTextBox("B", new TableMarkdownBuilder.RectF(120, 50, 140, 70)),
+        };
+
+        string md = TableMarkdownBuilder.Build(tokens, cells, ocr, asTsv: false);
+        Assert.Contains("| 总标题 |  |", md);
+        Assert.Contains("| A | B |", md);
+    }
+}

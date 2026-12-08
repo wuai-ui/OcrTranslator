@@ -141,6 +141,7 @@ public partial class App : Application
         services.AddSingleton<IBaiduTokenProvider, BaiduTokenProvider>();
         services.AddSingleton<BaiduOcrEngine>();
         services.AddSingleton<RapidOcrLocalEngine>();
+        services.AddSingleton<OfflineTableOcrEngine>();
         services.AddSingleton<WindowsNativeOcrEngine>();
         services.AddSingleton<IOcrEngine, OcrEngineRouter>();
 

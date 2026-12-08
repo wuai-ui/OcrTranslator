@@ -19,6 +19,7 @@
         <Compile Include="..\..\Services\LanguageSegmenter.cs" Link="LanguageSegmenter.cs" />
         <Compile Include="..\..\Services\TextNormalizer.cs" Link="TextNormalizer.cs" />
         <Compile Include="..\..\Services\OcrLayoutFormatter.cs" Link="OcrLayoutFormatter.cs" />
+        <Compile Include="..\..\Services\TableMarkdownBuilder.cs" Link="TableMarkdownBuilder.cs" />
         <Compile Include="..\..\Services\LlmOutputCleaner.cs" Link="LlmOutputCleaner.cs" />
         <Compile Include="..\..\Services\GoogleFreeTranslator.cs" Link="GoogleFreeTranslator.cs" />
         <Compile Include="..\..\Abstractions\ITranslator.cs" Link="ITranslator.cs" />

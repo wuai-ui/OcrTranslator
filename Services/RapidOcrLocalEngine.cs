@@ -69,7 +69,21 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
 
     public async Task<string> RecognizeAsync(byte[] imageBytes, OcrMode mode, CancellationToken ct = default)
     {
-        if (imageBytes == null || imageBytes.Length == 0) return "";
+        var blocks = await DetectBlocksAsync(imageBytes, ct);
+        if (blocks.Count == 0) return "";
+
+        var lines = blocks.Select(b => new OcrLayoutFormatter.TextBoxLine(
+            b.Text,
+            (int)b.Box.Y1,
+            (int)b.Box.X1,
+            Math.Max(1, (int)b.Box.Height))).ToList();
+        return OcrLayoutFormatter.Format(lines);
+    }
+
+    /// <summary>返回每个识别文本块及其像素外接框（供通用排版与离线表格单元格对齐复用）。</summary>
+    public async Task<IReadOnlyList<TableMarkdownBuilder.OcrTextBox>> DetectBlocksAsync(byte[] imageBytes, CancellationToken ct = default)
+    {
+        if (imageBytes == null || imageBytes.Length == 0) return Array.Empty<TableMarkdownBuilder.OcrTextBox>();
 
         var ocr = await GetOrInitEngineAsync(ct);
         ct.ThrowIfCancellationRequested();
@@ -105,9 +119,9 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
         StatusChanged?.Invoke($"本地 {OfflineModelManager.GetDisplayName(_loadedTier)} 识别中…");
         OcrResult result = await ocr.DetectAsync(bitmap, options, progress: null, cancellationToken: ct);
         if (result == null || result.TextBlocks == null || result.TextBlocks.Length == 0)
-            return "";
+            return Array.Empty<TableMarkdownBuilder.OcrTextBox>();
 
-        var lines = new List<OcrLayoutFormatter.TextBoxLine>(result.TextBlocks.Length);
+        var blocks = new List<TableMarkdownBuilder.OcrTextBox>(result.TextBlocks.Length);
         foreach (var block in result.TextBlocks)
         {
             string text = block.Text?.Trim() ?? "";
@@ -116,19 +130,18 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             var pts = block.BoxPoints;
             if (pts != null && pts.Length >= 4)
             {
-                int minTop = pts.Min(p => p.Y);
-                int maxBottom = pts.Max(p => p.Y);
-                int minLeft = pts.Min(p => p.X);
-                int height = Math.Max(1, maxBottom - minTop);
-                lines.Add(new OcrLayoutFormatter.TextBoxLine(text, minTop, minLeft, height));
+                float x1 = pts.Min(p => p.X);
+                float y1 = pts.Min(p => p.Y);
+                float x2 = pts.Max(p => p.X);
+                float y2 = pts.Max(p => p.Y);
+                blocks.Add(new TableMarkdownBuilder.OcrTextBox(text, new TableMarkdownBuilder.RectF(x1, y1, x2, y2)));
             }
             else
             {
-                lines.Add(new OcrLayoutFormatter.TextBoxLine(text, 0, 0, 0));
+                blocks.Add(new TableMarkdownBuilder.OcrTextBox(text, new TableMarkdownBuilder.RectF(0, 0, 0, 0)));
             }
         }
-
-        return OcrLayoutFormatter.Format(lines);
+        return blocks;
     }
 
     private async Task<RapidOcr> GetOrInitEngineAsync(CancellationToken ct)
