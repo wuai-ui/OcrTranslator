@@ -5,10 +5,12 @@ using System.Linq;
 namespace OcrTranslator.Services;
 
 /// <summary>
-/// 在线精度 × 离线空间融合排版器：
-/// 当百度无坐标接口（如 5万次/天 general_basic、500次/天 accurate_basic）返回纯文本序列时，
-/// 并发利用本地离线 OCR 提取的 2D 像素坐标框，按字符相似度 + 阅读顺序单调邻近约束将云端高精度文字对齐回真实空间位置，
-/// 再交由统一的 OcrLayoutFormatter 输出，实现「云端识别精度 + 离线同款空间同行排版 + 零额外等待」。
+/// 在线精度 × 离线空间融合排版器（全局单调 DP + 间隙位置全量替换）：
+/// 1. Pass 1（全局单调动态规划）：在「严禁跨行交叉」的数学约束下，用长文本/高相似锚点（如手机号、中文角色名、序号等）
+///    锁定全局最优非交叉对应关系（彻底杜绝第 9 行 dsq11 与第 19 行 dsq 互换、yxl 漂移到上一行等贪心错乱）；
+/// 2. Pass 2（只留位置，全部替换）：相邻两个锚点之间的间隙内，若云端词数 == 本地框数（即使本地把 ll 认成 1、把 序号 认成 号、相似度很低），
+///    直接按位置 1-to-1 全部替换为百度高精度文字、仅保留本地 2D 像素坐标；
+/// 3. Pass 3（智能补位）：本地漏检的少数云端词块（如首列「序号」或行间「--」），按左右边距与同行邻居精确插值，不丢字不顶行。
 /// </summary>
 public static class HybridSpatialLayoutAligner
 {
@@ -19,100 +21,160 @@ public static class HybridSpatialLayoutAligner
         if (cloudWords == null || cloudWords.Count == 0 || localBoxes == null || localBoxes.Count == 0)
             return null;
 
-        // 1. 将本地检测框按视觉阅读顺序（从上到下同行、同行从左到右）排序，便于处理重复词（如多行「管理员」）
-        var orderedLocal = OrderReadingBoxes(localBoxes);
-        bool[] used = new bool[orderedLocal.Count];
-        var matchedBox = new TableMarkdownBuilder.OcrTextBox?[cloudWords.Count];
-
-        int lastLocalIdx = -1;
-        int matchedCount = 0;
-
-        for (int i = 0; i < cloudWords.Count; i++)
+        // 过滤空云端词但保持原顺序
+        var cloud = new List<string>(cloudWords.Count);
+        foreach (var w in cloudWords)
         {
-            string cText = (cloudWords[i] ?? "").Trim();
-            if (string.IsNullOrEmpty(cText)) continue;
+            string t = (w ?? "").Trim();
+            if (!string.IsNullOrEmpty(t)) cloud.Add(t);
+        }
+        if (cloud.Count == 0) return null;
 
-            int bestIdx = -1;
-            double bestScore = 0.0;
+        // 本地框严格按视觉阅读顺序（从上到下同行、同行从左到右）排序
+        var local = OrderReadingBoxes(localBoxes);
+        int n = cloud.Count;
+        int m = local.Count;
 
-            for (int j = 0; j < orderedLocal.Count; j++)
+        // ── Pass 1: 全局严格单调 DP 锚点对齐（杜绝任何跨行交叉） ──
+        var matchedLocalIdx = new int[n];
+        Array.Fill(matchedLocalIdx, -1);
+
+        var anchors = AlignMonotonicDp(cloud, 0, n, local, 0, m, minSimilarity: 0.55);
+        foreach (var (ci, lj) in anchors)
+            matchedLocalIdx[ci] = lj;
+
+        // ── Pass 2: 锚点间隙内「只留位置、全部替换」 ──
+        var boundaries = new List<(int ci, int lj)>(anchors.Count + 2) { (-1, -1) };
+        boundaries.AddRange(anchors);
+        boundaries.Add((n, m));
+
+        for (int b = 0; b < boundaries.Count - 1; b++)
+        {
+            int cStart = boundaries[b].ci + 1;
+            int cEnd = boundaries[b + 1].ci;
+            int lStart = boundaries[b].lj + 1;
+            int lEnd = boundaries[b + 1].lj;
+
+            int cLen = cEnd - cStart;
+            int lLen = lEnd - lStart;
+            if (cLen <= 0 || lLen <= 0) continue;
+
+            if (cLen == lLen)
             {
-                if (used[j]) continue;
-                string lText = orderedLocal[j].Text;
-                double sim = ComputeSimilarity(cText, lText);
-                if (sim < 0.45) continue;
-
-                // 阅读顺序邻近加权：多行出现相同词（如 10 行都有「管理员」）时，优先匹配紧邻上一命中之后的对应行
-                int expected = lastLocalIdx + 1;
-                int dist = Math.Abs(j - expected);
-                double orderBonus = j >= lastLocalIdx
-                    ? 0.22 / (1.0 + dist * 0.35)
-                    : 0.08 / (1.0 + dist * 0.5);
-
-                double total = sim + orderBonus;
-                if (total > bestScore)
-                {
-                    bestScore = total;
-                    bestIdx = j;
-                }
+                // 云端与本地在两锚点间词块数 1:1 相等：无论本地识错成什么，直接 100% 位置替换！
+                for (int k = 0; k < cLen; k++)
+                    matchedLocalIdx[cStart + k] = lStart + k;
             }
-
-            if (bestIdx >= 0)
+            else
             {
-                used[bestIdx] = true;
-                matchedBox[i] = orderedLocal[bestIdx];
-                lastLocalIdx = bestIdx;
-                matchedCount++;
+                // 数量不等时，先在局部小区间内放宽相似度做一次单调子对齐，再对子间隙做 1:1 位置替换
+                var subAnchors = AlignMonotonicDp(cloud, cStart, cEnd, local, lStart, lEnd, minSimilarity: 0.25);
+                foreach (var (ci, lj) in subAnchors)
+                    matchedLocalIdx[ci] = lj;
+
+                var subBounds = new List<(int ci, int lj)>(subAnchors.Count + 2) { (cStart - 1, lStart - 1) };
+                subBounds.AddRange(subAnchors);
+                subBounds.Add((cEnd, lEnd));
+                for (int sb = 0; sb < subBounds.Count - 1; sb++)
+                {
+                    int sc1 = subBounds[sb].ci + 1, sc2 = subBounds[sb + 1].ci;
+                    int sl1 = subBounds[sb].lj + 1, sl2 = subBounds[sb + 1].lj;
+                    int scLen = sc2 - sc1, slLen = sl2 - sl1;
+                    if (scLen > 0 && scLen == slLen)
+                    {
+                        for (int k = 0; k < scLen; k++)
+                            matchedLocalIdx[sc1 + k] = sl1 + k;
+                    }
+                    else if (scLen > 0 && slLen > 0 && scLen < slLen)
+                    {
+                        // 云端词少于本地框（本地多检了噪点）：就近按相对位置取对应本地框
+                        for (int k = 0; k < scLen; k++)
+                        {
+                            int pick = sl1 + (int)Math.Round(k * (double)(slLen - 1) / Math.Max(1, scLen - 1));
+                            matchedLocalIdx[sc1 + k] = Math.Clamp(pick, sl1, sl2 - 1);
+                        }
+                    }
+                }
             }
         }
 
-        // 匹配率过低（如两引擎视角严重不一致）时放弃融合，安全回退云端原始结果
-        int nonEmptyCloud = cloudWords.Count(w => !string.IsNullOrWhiteSpace(w));
-        if (nonEmptyCloud == 0 || (double)matchedCount / nonEmptyCloud < 0.35)
+        int totalMatched = matchedLocalIdx.Count(idx => idx >= 0);
+        if ((double)totalMatched / n < 0.35)
             return null;
 
-        // 2. 为极少数本地未检出的云端词块，根据前后已匹配邻居插值补位，不丢任何云端文字
-        double medianH = ComputeMedianHeight(orderedLocal);
-        var alignedLines = new List<OcrLayoutFormatter.TextBoxLine>(cloudWords.Count);
+        // ── Pass 3: 为本地完全漏检的少数云端词做边界/同行智能插值 ──
+        double medianH = ComputeMedianHeight(local);
+        int h = Math.Max(8, (int)Math.Round(medianH));
+        double minLeft = local.Min(x => (double)x.Box.X1);
 
-        for (int i = 0; i < cloudWords.Count; i++)
+        var alignedLines = new List<OcrLayoutFormatter.TextBoxLine>(n);
+        for (int i = 0; i < n; i++)
         {
-            string text = (cloudWords[i] ?? "").Trim();
-            if (string.IsNullOrEmpty(text)) continue;
-
-            if (matchedBox[i] is { } hit)
+            string text = cloud[i];
+            int lj = matchedLocalIdx[i];
+            if (lj >= 0)
             {
+                var box = local[lj].Box;
                 alignedLines.Add(new OcrLayoutFormatter.TextBoxLine(
                     text,
-                    (int)Math.Round(hit.Box.Y1),
-                    (int)Math.Round(hit.Box.X1),
-                    Math.Max(1, (int)Math.Round(hit.Box.Height)),
-                    Math.Max(1, (int)Math.Round(hit.Box.Width))));
+                    (int)Math.Round(box.Y1),
+                    (int)Math.Round(box.X1),
+                    Math.Max(1, (int)Math.Round(box.Height)),
+                    Math.Max(1, (int)Math.Round(box.Width))));
                 continue;
             }
 
-            // 查找前后最近已匹配邻居进行空间插值
             TableMarkdownBuilder.OcrTextBox? prev = null;
-            for (int p = i - 1; p >= 0; p--) { if (matchedBox[p] != null) { prev = matchedBox[p]; break; } }
+            for (int p = i - 1; p >= 0; p--) { if (matchedLocalIdx[p] >= 0) { prev = local[matchedLocalIdx[p]]; break; } }
             TableMarkdownBuilder.OcrTextBox? next = null;
-            for (int n = i + 1; n < cloudWords.Count; n++) { if (matchedBox[n] != null) { next = matchedBox[n]; break; } }
+            for (int q = i + 1; q < n; q++) { if (matchedLocalIdx[q] >= 0) { next = local[matchedLocalIdx[q]]; break; } }
 
-            int h = Math.Max(8, (int)Math.Round(medianH));
             int estW = Math.Max(h, (int)Math.Round(text.Length * h * 0.65));
 
-            if (prev is { } pv && next is { } nx && Math.Abs(pv.Box.CenterY - nx.Box.CenterY) <= h * 0.65)
+            if (prev is { } pv && next is { } nx)
             {
-                int midX = (int)Math.Round((pv.Box.X2 + nx.Box.X1) * 0.5);
-                int topY = (int)Math.Round((pv.Box.Y1 + nx.Box.Y1) * 0.5);
-                alignedLines.Add(new OcrLayoutFormatter.TextBoxLine(text, topY, Math.Max((int)pv.Box.X2 + 4, midX - estW / 2), h, estW));
+                if (Math.Abs(pv.Box.CenterY - nx.Box.CenterY) <= h * 0.65)
+                {
+                    // 前后都在同一行：放在两者之间同行（如行内本地漏检的「yxl」或「--」）
+                    int midX = (int)Math.Round((pv.Box.X2 + nx.Box.X1) * 0.5);
+                    int x = Math.Max((int)Math.Round(pv.Box.X2) + Math.Max(4, h / 2), midX - estW / 2);
+                    int y = (int)Math.Round((pv.Box.Y1 + nx.Box.Y1) * 0.5);
+                    alignedLines.Add(new OcrLayoutFormatter.TextBoxLine(text, y, x, h, estW));
+                }
+                else if (nx.Box.X1 - minLeft >= h * 1.3)
+                {
+                    // 下一行首列缺失（如行号「7」或「9」本地漏检）：补在下一行最左侧同行
+                    alignedLines.Add(new OcrLayoutFormatter.TextBoxLine(
+                        text, (int)Math.Round(nx.Box.Y1), (int)Math.Round(minLeft), h, Math.Min(estW, Math.Max(h, (int)(nx.Box.X1 - minLeft - 4)))));
+                }
+                else
+                {
+                    // 补在上一行尾部同行
+                    alignedLines.Add(new OcrLayoutFormatter.TextBoxLine(
+                        text, (int)Math.Round(pv.Box.Y1), (int)Math.Round(pv.Box.X2 + h * 2.0), h, estW));
+                }
             }
-            else if (prev is { } pv2)
+            else if (prev is null && next is { } nxFirst)
             {
-                alignedLines.Add(new OcrLayoutFormatter.TextBoxLine(text, (int)Math.Round(pv2.Box.Y2 + h * 0.45), (int)Math.Round(pv2.Box.X1), h, estW));
+                if (nxFirst.Box.X1 - minLeft >= h * 1.1)
+                {
+                    // 表头首列缺失（如「序号」本地未检出，而「用户名」在右侧）：放在表头同一行最左侧，绝不顶到上一行
+                    alignedLines.Add(new OcrLayoutFormatter.TextBoxLine(
+                        text, (int)Math.Round(nxFirst.Box.Y1), (int)Math.Round(minLeft), h, Math.Min(estW, Math.Max(h, (int)(nxFirst.Box.X1 - minLeft - 4)))));
+                }
+                else
+                {
+                    alignedLines.Add(new OcrLayoutFormatter.TextBoxLine(
+                        text, Math.Max(0, (int)Math.Round(nxFirst.Box.Y1 - h * 1.45)), (int)Math.Round(nxFirst.Box.X1), h, estW));
+                }
             }
-            else if (next is { } nx2)
+            else if (prev is { } pvLast)
             {
-                alignedLines.Add(new OcrLayoutFormatter.TextBoxLine(text, Math.Max(0, (int)Math.Round(nx2.Box.Y1 - h * 1.45)), (int)Math.Round(nx2.Box.X1), h, estW));
+                // 尾部连续词块（如最后一行右侧列）：保持在最后一行顺序排布，绝不丢弃
+                int prevIdx = alignedLines.Count - 1;
+                int baseX = prevIdx >= 0 ? alignedLines[prevIdx].Right + h * 2 : (int)Math.Round(pvLast.Box.X2 + h * 2);
+                int baseY = prevIdx >= 0 ? alignedLines[prevIdx].Top : (int)Math.Round(pvLast.Box.Y1);
+                alignedLines.Add(new OcrLayoutFormatter.TextBoxLine(text, baseY, baseX, h, estW));
             }
             else
             {
@@ -121,6 +183,70 @@ public static class HybridSpatialLayoutAligner
         }
 
         return OcrLayoutFormatter.Format(alignedLines);
+    }
+
+    /// <summary>在云端区间 [cStart, cEnd) 与本地区间 [lStart, lEnd) 上执行严格单调全局最优 DP 对齐。</summary>
+    private static List<(int ci, int lj)> AlignMonotonicDp(
+        List<string> cloud, int cStart, int cEnd,
+        List<TableMarkdownBuilder.OcrTextBox> local, int lStart, int lEnd,
+        double minSimilarity)
+    {
+        int rows = cEnd - cStart;
+        int cols = lEnd - lStart;
+        if (rows <= 0 || cols <= 0) return new List<(int, int)>();
+
+        var dp = new double[rows + 1, cols + 1];
+        var trace = new byte[rows + 1, cols + 1]; // 1=match, 2=skip cloud (up), 3=skip local (left)
+
+        for (int i = 1; i <= rows; i++)
+        {
+            string cText = cloud[cStart + i - 1];
+            for (int j = 1; j <= cols; j++)
+            {
+                double best = dp[i - 1, j];
+                byte dir = 2;
+
+                if (dp[i, j - 1] > best)
+                {
+                    best = dp[i, j - 1];
+                    dir = 3;
+                }
+
+                double sim = ComputeSimilarity(cText, local[lStart + j - 1].Text);
+                if (sim >= minSimilarity)
+                {
+                    // 长词精确匹配给更高锚点权重（如手机号/长用户名/多字角色名），防止被短数字噪声干扰
+                    int minLen = Math.Min(cText.Length, local[lStart + j - 1].Text.Length);
+                    double weight = sim * 10.0 + (sim >= 0.999 ? 2.0 : 0.0) + Math.Min(2.5, minLen * 0.35);
+                    double cand = dp[i - 1, j - 1] + weight;
+                    if (cand > best + 1e-6)
+                    {
+                        best = cand;
+                        dir = 1;
+                    }
+                }
+
+                dp[i, j] = best;
+                trace[i, j] = dir;
+            }
+        }
+
+        var pairs = new List<(int ci, int lj)>();
+        int ci = rows, lj = cols;
+        while (ci > 0 && lj > 0)
+        {
+            byte dir = trace[ci, lj];
+            if (dir == 1)
+            {
+                pairs.Add((cStart + ci - 1, lStart + lj - 1));
+                ci--;
+                lj--;
+            }
+            else if (dir == 2) ci--;
+            else lj--;
+        }
+        pairs.Reverse();
+        return pairs;
     }
 
     private static List<TableMarkdownBuilder.OcrTextBox> OrderReadingBoxes(IReadOnlyList<TableMarkdownBuilder.OcrTextBox> boxes)
@@ -159,7 +285,7 @@ public static class HybridSpatialLayoutAligner
         return heights.Count > 0 ? heights[heights.Count / 2] : 18.0;
     }
 
-    /// <summary>归一化字符相似度（0~1，忽略空白与大小写差异，兼顾单字漏检与轻度 OCR 误差如 lbyy↔Iby / 序号↔号）。</summary>
+    /// <summary>归一化字符相似度（0~1，忽略空白与大小写差异，兼顾单字漏检与轻度 OCR 误差）。</summary>
     public static double ComputeSimilarity(string a, string b)
     {
         string na = NormalizeForMatch(a);
@@ -182,7 +308,6 @@ public static class HybridSpatialLayoutAligner
         foreach (char c in s)
         {
             if (char.IsWhiteSpace(c)) continue;
-            // 将 OCR 常见易混字母 1/l/I 轻度归一以提升匹配召回，同时最终仍输出云端原字
             char low = char.ToLowerInvariant(c);
             if (low == 'i' || low == 'l') low = '1';
             buf[len++] = low;

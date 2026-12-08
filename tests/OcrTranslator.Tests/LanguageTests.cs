@@ -363,4 +363,57 @@ public class HybridSpatialLayoutAlignerTests
         Assert.NotNull(result);
         Assert.Equal("序号   用户名   角色\n8   zjjcity   管理员\n15   yxl   管理员", result);
     }
+
+    [Fact]
+    public void AlignAndFormat_MonotonicDpAndGapFullSubstitution_NeverCrossSwapsRowsOrDropsHeader()
+    {
+        // 完整复现真实截图痛点：
+        // 1) 表头「序号」本地完全漏检，但「用户名」在右侧 → 必须仍留在表头同行，不能顶到上一行；
+        // 2) 第 9 行 (9 dsq11) 与第 19 行 (19 dsq) 绝不跨行互换；
+        // 3) 第 14 行本地把「ll」误识成完全不相似的「??」，锚点间隙 1-to-1 直接位置全量替换为百度精准「ll」；
+        // 4) 第 15 行「yxl」本地漏检，同行插值在「15」与「管理员」之间，绝不漂移到第 14 行。
+        var cloudWords = new[]
+        {
+            "序号", "用户名", "角色", "联系方式",
+            "9", "dsq11", "管理员", "13123564653",
+            "14", "ll", "管理员", "13125645689",
+            "15", "yxl", "管理员", "18000008000",
+            "19", "dsq", "管理员", "13123132111",
+        };
+        var localBoxes = new[]
+        {
+            // 表头：故意缺失「序号」
+            new TableMarkdownBuilder.OcrTextBox("用户名", new TableMarkdownBuilder.RectF(90, 10, 150, 30)),
+            new TableMarkdownBuilder.OcrTextBox("角色", new TableMarkdownBuilder.RectF(210, 10, 250, 30)),
+            new TableMarkdownBuilder.OcrTextBox("联系方式", new TableMarkdownBuilder.RectF(330, 10, 410, 30)),
+            // 第 9 行：故意缺失「9」
+            new TableMarkdownBuilder.OcrTextBox("dsq11", new TableMarkdownBuilder.RectF(90, 50, 140, 70)),
+            new TableMarkdownBuilder.OcrTextBox("管理员", new TableMarkdownBuilder.RectF(210, 50, 270, 70)),
+            new TableMarkdownBuilder.OcrTextBox("13123564653", new TableMarkdownBuilder.RectF(330, 50, 440, 70)),
+            // 第 14 行：本地把「ll」错认成完全不相似的「??」
+            new TableMarkdownBuilder.OcrTextBox("14", new TableMarkdownBuilder.RectF(10, 90, 32, 110)),
+            new TableMarkdownBuilder.OcrTextBox("??", new TableMarkdownBuilder.RectF(90, 90, 110, 110)),
+            new TableMarkdownBuilder.OcrTextBox("管理员", new TableMarkdownBuilder.RectF(210, 90, 270, 110)),
+            new TableMarkdownBuilder.OcrTextBox("13125645689", new TableMarkdownBuilder.RectF(330, 90, 440, 110)),
+            // 第 15 行：本地完全漏检「yxl」
+            new TableMarkdownBuilder.OcrTextBox("15", new TableMarkdownBuilder.RectF(10, 130, 32, 150)),
+            new TableMarkdownBuilder.OcrTextBox("管理员", new TableMarkdownBuilder.RectF(210, 130, 270, 150)),
+            new TableMarkdownBuilder.OcrTextBox("18000008000", new TableMarkdownBuilder.RectF(330, 130, 440, 150)),
+            // 第 19 行
+            new TableMarkdownBuilder.OcrTextBox("19", new TableMarkdownBuilder.RectF(10, 170, 32, 190)),
+            new TableMarkdownBuilder.OcrTextBox("dsq", new TableMarkdownBuilder.RectF(90, 170, 125, 190)),
+            new TableMarkdownBuilder.OcrTextBox("管理员", new TableMarkdownBuilder.RectF(210, 170, 270, 190)),
+            new TableMarkdownBuilder.OcrTextBox("13123132111", new TableMarkdownBuilder.RectF(330, 170, 440, 190)),
+        };
+
+        string? result = HybridSpatialLayoutAligner.AlignAndFormat(cloudWords, localBoxes);
+        Assert.NotNull(result);
+        var rows = result!.Split('\n');
+        Assert.Equal(5, rows.Length);
+        Assert.Equal("序号   用户名   角色   联系方式", rows[0]);
+        Assert.Equal("9   dsq11   管理员   13123564653", rows[1]);
+        Assert.Equal("14   ll   管理员   13125645689", rows[2]);
+        Assert.Equal("15   yxl   管理员   18000008000", rows[3]);
+        Assert.Equal("19   dsq   管理员   13123132111", rows[4]);
+    }
 }
