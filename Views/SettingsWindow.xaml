@@ -120,15 +120,16 @@
                         </controls:SettingsCard>
 
                         <controls:SettingsCard Header="OpenAI 兼容 / 本地 Ollama 配置"
-                                               Description="未安装本机 Ollama 时请选百度翻译，或改填云端 Base URL 与 API Key">
-                            <StackPanel Spacing="8" Width="440">
-                                <TextBox x:Name="OpenAiBaseUrlBox" PlaceholderText="http://127.0.0.1:11434/v1" Header="Base URL"/>
+                                               Description="用于大模型翻译与「公式/排版 (视觉模型)」识别；可填 DeepSeek(https://api.deepseek.com/v1) 或本地 Ollama">
+                            <StackPanel Spacing="8" Width="460">
+                                <TextBox x:Name="OpenAiBaseUrlBox" PlaceholderText="https://api.deepseek.com/v1 或 http://127.0.0.1:11434/v1" Header="Base URL"/>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBox x:Name="OpenAiModelBox" PlaceholderText="translategemma:4b" Width="216" Header="模型名称"/>
-                                    <PasswordBox x:Name="OpenAiApiKeyBox" PlaceholderText="API Key（本地可留空）" Width="216" Header="API Key" PasswordRevealMode="Peek"/>
+                                    <TextBox x:Name="OpenAiModelBox" PlaceholderText="deepseek-flash / hy-mt" Width="226" Header="翻译模型"/>
+                                    <PasswordBox x:Name="OpenAiApiKeyBox" PlaceholderText="API Key（本地可留空）" Width="226" Header="API Key" PasswordRevealMode="Peek"/>
                                 </StackPanel>
+                                <TextBox x:Name="OpenAiVisionModelBox" PlaceholderText="如 Qwen/Qwen2.5-VL-7B-Instruct 或 qwen2.5vl（留空则复用翻译模型）" Header="视觉模型（公式/排版 OCR 专用，可选）"/>
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <Button x:Name="TestOpenAiBtn" Content="测试连接" Click="TestOpenAiBtn_Click"
+                                    <Button x:Name="TestOpenAiBtn" Content="测试翻译连接" Click="TestOpenAiBtn_Click"
                                             CornerRadius="6" Padding="12,5"/>
                                     <TextBlock x:Name="OpenAiTestResultText" Text="" FontSize="12" VerticalAlignment="Center"
                                                Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="330"/>

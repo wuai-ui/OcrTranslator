@@ -168,6 +168,7 @@ namespace OcrTranslator.Views
 
             OpenAiBaseUrlBox.Text = _settings.OpenAiBaseUrl;
             OpenAiModelBox.Text = _settings.OpenAiModel;
+            OpenAiVisionModelBox.Text = _settings.OpenAiVisionModel;
             OpenAiApiKeyBox.Password = _settings.OpenAiApiKey;
 
             OcrApiKeyBox.Text = _settings.OcrApiKey;
@@ -609,6 +610,7 @@ namespace OcrTranslator.Views
 
             _settings.OpenAiBaseUrl = OpenAiBaseUrlBox.Text;
             _settings.OpenAiModel = OpenAiModelBox.Text;
+            _settings.OpenAiVisionModel = OpenAiVisionModelBox.Text;
             _settings.OpenAiApiKey = OpenAiApiKeyBox.Password;
 
             _settings.OcrApiKey = OcrApiKeyBox.Text;

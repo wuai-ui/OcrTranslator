@@ -14,6 +14,7 @@ public sealed class OcrEngineRouter : IOcrEngine
     private readonly BaiduOcrEngine _baidu;
     private readonly RapidOcrLocalEngine _rapid;
     private readonly OfflineTableOcrEngine _table;
+    private readonly OpenAiVisionOcrEngine _vision;
     private readonly WindowsNativeOcrEngine _windows;
 
     public OcrEngineRouter(
@@ -21,12 +22,14 @@ public sealed class OcrEngineRouter : IOcrEngine
         BaiduOcrEngine baidu,
         RapidOcrLocalEngine rapid,
         OfflineTableOcrEngine table,
+        OpenAiVisionOcrEngine vision,
         WindowsNativeOcrEngine windows)
     {
         _settings = settings;
         _baidu = baidu;
         _rapid = rapid;
         _table = table;
+        _vision = vision;
         _windows = windows;
     }
 
@@ -37,6 +40,12 @@ public sealed class OcrEngineRouter : IOcrEngine
         {
             Logger.Info("OcrRouter", $"使用离线表格引擎 ({mode.DisplayName})");
             return _table.RecognizeAsync(imageBytes, mode, ct);
+        }
+
+        if (mode.Category == OcrCategory.VisionMarkdown)
+        {
+            Logger.Info("OcrRouter", "使用视觉大模型 OCR (公式/复杂排版转 Markdown)");
+            return _vision.RecognizeAsync(imageBytes, mode, ct);
         }
 
         string provider = _settings.OcrProvider;

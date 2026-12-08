@@ -142,6 +142,7 @@ public partial class App : Application
         services.AddSingleton<BaiduOcrEngine>();
         services.AddSingleton<RapidOcrLocalEngine>();
         services.AddSingleton<OfflineTableOcrEngine>();
+        services.AddSingleton<OpenAiVisionOcrEngine>();
         services.AddSingleton<WindowsNativeOcrEngine>();
         services.AddSingleton<IOcrEngine, OcrEngineRouter>();
 

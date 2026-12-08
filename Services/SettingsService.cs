@@ -22,7 +22,8 @@ public sealed class SettingsService
 
     public string OpenAiBaseUrl { get => AppSettings.GetString("OpenAiBaseUrl", "http://127.0.0.1:11434/v1") ?? "http://127.0.0.1:11434/v1"; set => AppSettings.Set("OpenAiBaseUrl", value); }
     public string OpenAiApiKey { get => AppSettings.GetSecret("OpenAiApiKey"); set => AppSettings.SetSecret("OpenAiApiKey", value); }
-    public string OpenAiModel { get => AppSettings.GetString("OpenAiModel", "translategemma:4b") ?? "translategemma:4b"; set => AppSettings.Set("OpenAiModel", value); }
+    public string OpenAiModel { get => AppSettings.GetString("OpenAiModel", "deepseek-flash") ?? "deepseek-flash"; set => AppSettings.Set("OpenAiModel", value); }
+    public string OpenAiVisionModel { get => AppSettings.GetString("OpenAiVisionModel", "") ?? ""; set => AppSettings.Set("OpenAiVisionModel", value); }
 
     // ── 百度 API 凭证（DPAPI 本机用户级加密，自动兼容旧明文） ──
     public string OcrApiKey { get => AppSettings.GetSecret("OcrApiKey"); set => AppSettings.SetSecret("OcrApiKey", value); }
