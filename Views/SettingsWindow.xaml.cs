@@ -156,6 +156,28 @@ namespace OcrTranslator.Views
             else if (tag == "AboutTab") AboutPanel.Visibility = Visibility.Visible;
         }
 
+        /// <summary>供主窗口切换引擎/模型时实时同步已打开的设置页下拉状态，防止两边不一致。</summary>
+        public void SyncEngineSelectionFromSettings()
+        {
+            _isLoading = true;
+            try
+            {
+                SelectComboByTag(OcrProviderComboBox, _settings.OcrProvider, "auto");
+                SelectComboByTag(OfflineTierComboBox, _settings.OfflineOcrTier, OfflineModelManager.TierV5Mobile);
+                string defMode = _settings.DefaultOcrMode;
+                for (int i = 0; i < DefaultOcrModeComboBox.Items.Count; i++)
+                {
+                    if ((DefaultOcrModeComboBox.Items[i] as ComboBoxItem)?.Content?.ToString() == defMode)
+                    { DefaultOcrModeComboBox.SelectedIndex = i; break; }
+                }
+            }
+            finally
+            {
+                _isLoading = false;
+            }
+            RefreshOfflineModelStatus();
+        }
+
         private void LoadSettings()
         {
             // 引擎选择

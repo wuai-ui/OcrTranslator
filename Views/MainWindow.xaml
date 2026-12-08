@@ -89,18 +89,22 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- 左侧：截图识别主操作 + 识别模式选择器 -->
+                <!-- 左侧：识别引擎 + 具体模型二级级联选择（与控制中心双向实时同步，截图由全局热键 Shift+S 触发） -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
-                    <Button x:Name="CaptureButton" Style="{StaticResource PrimaryActionButton}"
-                            Click="CaptureButton_Click" ToolTipService.ToolTip="开始选区截图识别">
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE722;" FontSize="13"/>
-                            <TextBlock Text="截图识别" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
+                    <ComboBox x:Name="EngineComboBox" Height="32" MinWidth="122" CornerRadius="6" FontSize="12.5"
+                              SelectionChanged="EngineComboBox_SelectionChanged"
+                              ToolTipService.ToolTip="选择 OCR 识别引擎（与设置页双向同步）">
+                        <ComboBoxItem Content="本地离线" Tag="rapid"/>
+                        <ComboBoxItem Content="在线百度" Tag="baidu"/>
+                        <ComboBoxItem Content="Windows 自带" Tag="windows"/>
+                        <ComboBoxItem Content="智能路由" Tag="auto"/>
+                    </ComboBox>
 
-                    <ComboBox x:Name="ModeComboBox" Height="32" MinWidth="148" CornerRadius="6" FontSize="12.5"
-                              ToolTipService.ToolTip="切换当前引擎支持的识别模式"/>
+                    <FontIcon Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+
+                    <ComboBox x:Name="ModeComboBox" Height="32" MinWidth="210" CornerRadius="6" FontSize="12.5"
+                              SelectionChanged="ModeComboBox_SelectionChanged"
+                              ToolTipService.ToolTip="选择当前引擎下的具体模型或识别模式（与设置页双向同步）"/>
                 </StackPanel>
 
                 <!-- 右侧：文本操作组（与左侧严格统一 32px 高度与标准边框规范） -->
@@ -231,7 +235,7 @@
                          Text="{x:Bind Vm.OriginalText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          BorderThickness="0" Background="Transparent"
                          Foreground="{ThemeResource TextPrimaryBrush}" FontSize="14.5" Padding="18,14"
-                         PlaceholderText="按快捷键或点击「截图识别」，也可直接粘贴文本…"/>
+                         PlaceholderText="按快捷键 (Shift+S) 开始截图识别，也可直接粘贴文本…"/>
             </Grid>
 
             <!-- 中缝 1px 建筑细线 -->
