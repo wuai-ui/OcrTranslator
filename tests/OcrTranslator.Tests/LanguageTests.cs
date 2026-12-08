@@ -174,3 +174,27 @@ public class LlmOutputCleanerTests
         Assert.Equal("你好，世界！", LlmOutputCleaner.CleanTranslationOutput(raw));
     }
 }
+
+public class GoogleFreeTranslatorParseTests
+{
+    [Fact]
+    public void ParseAtJson_ConcatenatesSentences()
+    {
+        string json = "{\"sentences\":[{\"trans\":\"Hello \"},{\"trans\":\"World\"}]}";
+        Assert.Equal("Hello World", GoogleFreeTranslator.ParseAtJson(json));
+    }
+
+    [Fact]
+    public void ParseClients5Json_ExtractsNestedArrayText()
+    {
+        string json = "[[\"Hello World\",\"zh-CN\"]]";
+        Assert.Equal("Hello World", GoogleFreeTranslator.ParseClients5Json(json));
+    }
+
+    [Fact]
+    public void NormalizeTargetLang_MapsZhToZhCn()
+    {
+        Assert.Equal("zh-CN", GoogleFreeTranslator.NormalizeTargetLang("zh"));
+        Assert.Equal("en", GoogleFreeTranslator.NormalizeTargetLang("en"));
+    }
+}

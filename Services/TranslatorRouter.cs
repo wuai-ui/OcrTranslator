@@ -5,26 +5,34 @@ using OcrTranslator.Abstractions;
 namespace OcrTranslator.Services;
 
 /// <summary>
-/// 翻译引擎路由器：按用户配置在「百度翻译」与「OpenAI 兼容接口（本地 Ollama / 云端大模型）」之间切换。
+/// 翻译引擎路由器：支持「谷歌免费翻译（免 Key/需代理）」「百度翻译」「OpenAI 兼容 / 本地 Ollama」。
 /// </summary>
 public sealed class TranslatorRouter : ITranslator
 {
     private readonly SettingsService _settings;
+    private readonly GoogleFreeTranslator _google;
     private readonly BaiduTranslator _baidu;
     private readonly OpenAiCompatibleTranslator _openAi;
 
-    public TranslatorRouter(SettingsService settings, BaiduTranslator baidu, OpenAiCompatibleTranslator openAi)
+    public TranslatorRouter(
+        SettingsService settings,
+        GoogleFreeTranslator google,
+        BaiduTranslator baidu,
+        OpenAiCompatibleTranslator openAi)
     {
         _settings = settings;
+        _google = google;
         _baidu = baidu;
         _openAi = openAi;
     }
 
     public Task<string> TranslateAsync(string text, string toLang, CancellationToken ct = default)
     {
-        if (_settings.TranslateProvider == "openai")
-            return _openAi.TranslateAsync(text, toLang, ct);
-
-        return _baidu.TranslateAsync(text, toLang, ct);
+        return _settings.TranslateProvider switch
+        {
+            "google" => _google.TranslateAsync(text, toLang, ct),
+            "openai" => _openAi.TranslateAsync(text, toLang, ct),
+            _ => _baidu.TranslateAsync(text, toLang, ct),
+        };
     }
 }

@@ -17,6 +17,7 @@ namespace OcrTranslator.Services;
 public sealed class OfflineModelManager
 {
     public const string TierV5Mobile = "v5-mobile";
+    public const string TierV6Tiny = "v6-tiny";
     public const string TierV6Small = "v6-small";
 
     private const string ModelScopeBase = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0";
@@ -37,6 +38,10 @@ public sealed class OfflineModelManager
     /// <summary>规范化档位标识：兼容旧配置（small -> v6-small；纯 CPU 过慢的 medium 自动迁移至 v5-mobile）。</summary>
     public static string NormalizeTier(string? tier)
     {
+        if (string.Equals(tier, TierV6Tiny, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(tier, "tiny", StringComparison.OrdinalIgnoreCase))
+            return TierV6Tiny;
+
         if (string.Equals(tier, TierV6Small, StringComparison.OrdinalIgnoreCase)
             || string.Equals(tier, "small", StringComparison.OrdinalIgnoreCase))
             return TierV6Small;
@@ -44,16 +49,48 @@ public sealed class OfflineModelManager
         return TierV5Mobile;
     }
 
-    public static string GetDisplayName(string? tier)
-        => NormalizeTier(tier) == TierV6Small ? "PP-OCRv6 多语" : "PP-OCRv5 极速";
+    public static string GetDisplayName(string? tier) => NormalizeTier(tier) switch
+    {
+        TierV6Tiny => "PP-OCRv6 超轻",
+        TierV6Small => "PP-OCRv6 多语",
+        _ => "PP-OCRv5 极速",
+    };
 
-    public static string GetTierDirectory(string? tier)
-        => Path.Combine(ModelsBaseDir, NormalizeTier(tier) == TierV6Small ? "v6" : "v5");
+    public static string GetTierDirectory(string? tier) => NormalizeTier(tier) switch
+    {
+        TierV6Tiny => Path.Combine(ModelsBaseDir, "v6-tiny"),
+        TierV6Small => Path.Combine(ModelsBaseDir, "v6"),
+        _ => Path.Combine(ModelsBaseDir, "v5"),
+    };
 
     /// <summary>获取指定档位所需的 4 个模型文件定义。</summary>
     public static IReadOnlyList<ModelFileSpec> GetFileSpecs(string? tier)
     {
-        if (NormalizeTier(tier) == TierV6Small)
+        string norm = NormalizeTier(tier);
+        if (norm == TierV6Tiny)
+        {
+            return new[]
+            {
+                new ModelFileSpec(
+                    "PP-OCRv6_det_tiny.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv6/det/PP-OCRv6_det_tiny.onnx",
+                    100_000),
+                new ModelFileSpec(
+                    "PP-OCRv6_rec_tiny.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv6/rec/PP-OCRv6_rec_tiny.onnx",
+                    300_000),
+                new ModelFileSpec(
+                    "ppocrv6_tiny_dict.txt",
+                    $"{ModelScopeBase}/paddle/PP-OCRv6/rec/PP-OCRv6_rec_tiny/ppocrv6_tiny_dict.txt",
+                    10_000),
+                new ModelFileSpec(
+                    "ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv5/cls/ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx",
+                    100_000),
+            };
+        }
+
+        if (norm == TierV6Small)
         {
             return new[]
             {
@@ -128,7 +165,12 @@ public sealed class OfflineModelManager
     {
         string norm = NormalizeTier(tier);
         if (!IsReady(norm))
-            return norm == TierV6Small ? "未下载（约 31 MB · 50 语）" : "未下载（约 20 MB · 约 120ms 秒出）";
+            return norm switch
+            {
+                TierV6Tiny => "未下载（约 6 MB · 超轻极快）",
+                TierV6Small => "未下载（约 31 MB · 50 语高精度）",
+                _ => "未下载（约 20 MB · ~120ms 秒出）",
+            };
 
         var paths = ResolvePaths(norm);
         long total = 0;

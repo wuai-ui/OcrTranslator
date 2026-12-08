@@ -79,7 +79,7 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             throw new Exception("无法解码选区图片字节");
 
         RapidOcrOptions options;
-        if (_loadedTier == OfflineModelManager.TierV6Small)
+        if (_loadedTier == OfflineModelManager.TierV6Small || _loadedTier == OfflineModelManager.TierV6Tiny)
         {
             int longSide = Math.Max(bitmap.Width, bitmap.Height);
             bool isLargeDense = longSide > 1400;
@@ -161,9 +161,12 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             _engine = null;
             _loadedTier = null;
 
-            var basePreset = desiredTier == OfflineModelManager.TierV6Small
-                ? RapidOcrModelSet.PPOCRv6Small
-                : RapidOcrModelSet.PPOCRv5Latin;
+            var basePreset = desiredTier switch
+            {
+                OfflineModelManager.TierV6Tiny => RapidOcrModelSet.PPOCRv6Tiny,
+                OfflineModelManager.TierV6Small => RapidOcrModelSet.PPOCRv6Small,
+                _ => RapidOcrModelSet.PPOCRv5Latin,
+            };
 
             var modelSet = basePreset with
             {

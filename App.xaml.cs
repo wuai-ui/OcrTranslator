@@ -119,6 +119,13 @@ public partial class App : Application
         RegisterBaiduClient("baidu-trans", TimeSpan.FromSeconds(12));
         RegisterBaiduClient("baidu-tts", TimeSpan.FromSeconds(15));
         RegisterBaiduClient("openai-trans", TimeSpan.FromSeconds(60));
+        services.AddHttpClient("google-trans", c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(12);
+            c.DefaultRequestVersion = HttpVersion.Version20;
+            c.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        }).ConfigurePrimaryHttpMessageHandler(CreatePrimaryHandler);
         services.AddHttpClient("model-download", c =>
         {
             c.Timeout = TimeSpan.FromMinutes(10);
@@ -137,6 +144,7 @@ public partial class App : Application
         services.AddSingleton<WindowsNativeOcrEngine>();
         services.AddSingleton<IOcrEngine, OcrEngineRouter>();
 
+        services.AddSingleton<GoogleFreeTranslator>();
         services.AddSingleton<BaiduTranslator>();
         services.AddSingleton<OpenAiCompatibleTranslator>();
         services.AddSingleton<ITranslator, TranslatorRouter>();
