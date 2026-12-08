@@ -152,16 +152,16 @@ public class OcrLayoutFormatterTests
     }
 
     [Fact]
-    public void SameVisualLine_TableColumnsWithLargeGap_SeparatedByTab()
+    public void SameVisualLine_TableColumnsWithLargeGap_SeparatedByUniformSpaces()
     {
-        // 无边框表格各列（gap = 60px = 3.0*20 >= 1.8H）：用 Tab 制表符分列
+        // 无边框表格各列（gap = 60px = 3.0*20 >= 1.8H）：用均匀三空格分列，避免 \t 固定 Tab Stop 错位粘连
         var lines = new[]
         {
             new OcrLayoutFormatter.TextBoxLine("资产类别", Top: 10, Left: 10, Height: 20, Width: 80),
             new OcrLayoutFormatter.TextBoxLine("核心标的", Top: 10, Left: 150, Height: 20, Width: 80),
             new OcrLayoutFormatter.TextBoxLine("最新报价", Top: 10, Left: 300, Height: 20, Width: 80),
         };
-        Assert.Equal("资产类别\t核心标的\t最新报价", OcrLayoutFormatter.Format(lines));
+        Assert.Equal("资产类别   核心标的   最新报价", OcrLayoutFormatter.Format(lines));
     }
 
     [Fact]

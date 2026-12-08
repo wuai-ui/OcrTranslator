@@ -8,10 +8,10 @@ namespace OcrTranslator.Services;
 /// <summary>
 /// 空间感知智能排版重组器：
 /// 1. 同行判定：结合垂直中心距、垂直重叠率与「水平不重叠」防串行约束，防止多列/紧凑折行上下行混拼；
-/// 2. 水平像素间距自适应分隔（以当前行字高 H 为基准）：
+/// 2. 水平像素间距自适应分隔（以当前行字高 H 为基准，普通文本模式绝不使用制表符 \t，避免固定 Tab Stop 造成列粘连或参差缩进）：
 ///    - 紧密片段 (gap &lt; 0.45H)：中文无缝直连，英文单空格；
 ///    - 中等间隔 (0.45H ~ 1.8H，如并排按钮/Tab/词组)：插入双空格 "  "；
-///    - 大列间距 (&gt;= 1.8H，如无边框表格各列/键值两栏)：插入制表符 "\t" 清晰分列；
+///    - 大列间距 (&gt;= 1.8H，如表格各列/键值两栏)：插入三空格 "   " 均匀分隔（需要真 \t 粘贴 Excel 请用「离线表格 (粘Excel)」模式）；
 /// 3. 垂直段距感知：行间空白明显大于单倍行高（&gt; 1.15H）时保留空行分段。
 /// </summary>
 public static class OcrLayoutFormatter
@@ -160,7 +160,7 @@ public static class OcrLayoutFormatter
             double ratio = gap / avgH;
 
             if (ratio >= 1.8)
-                return "\t";   // 大列间距（无边框表格/多栏/键值两列）→ Tab 分列
+                return "   ";  // 大列间距用均匀三空格（禁用 \t，避免 WinUI TextBox 固定 Tab Stop 导致短词粘连与错位缩进）
 
             if (ratio >= 0.45)
                 return "  ";   // 中等间隔（并排按钮/Tab/独立短语）→ 双空格清晰分开
