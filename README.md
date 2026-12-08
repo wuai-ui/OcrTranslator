@@ -1,9 +1,9 @@
-# 凝光 OCR（OcrTranslator）
+# BabelLens（OcrTranslator）
 
 Windows 截图 OCR → 翻译 → 朗读的一体化桌面工具。
 基于 **WinUI 3 + .NET 10 + Windows App SDK 2.5**，绿色便携、解压即用。
 
-> 最新版本：**v5.6.0** · [下载 Release](https://github.com/zfstorm/OcrTranslator/releases/latest)
+> 最新版本：**v6.23** · [下载 Release](https://github.com/zfstorm/OcrTranslator/releases/latest)
 
 ---
 
@@ -21,7 +21,7 @@ Windows 截图 OCR → 翻译 → 朗读的一体化桌面工具。
 
 ## 下载与运行
 
-1. 从 [Releases](https://github.com/zfstorm/OcrTranslator/releases/latest) 下载 `OcrTranslator_v5.6.0_x64.zip`
+1. 从 [Releases](https://github.com/zfstorm/OcrTranslator/releases/latest) 下载 `BabelLens_v6.23_x64.zip`
 2. 解压到任意目录，双击 `OcrTranslator.exe`
 
 **运行依赖**（框架依赖部署，不含运行时）：
@@ -61,7 +61,7 @@ Windows 截图 OCR → 翻译 → 朗读的一体化桌面工具。
 :: 编译（优先 VS MSBuild，未安装时自动回退 dotnet build）
 build.cmd
 
-:: 打包便携版 -> dist\OcrTranslator_v5.6.0_x64.zip
+:: 打包便携版 -> dist\BabelLens_v6.23_x64.zip
 publish.ps1
 
 :: 运行单元测试
@@ -92,7 +92,8 @@ tests/          xUnit 单元测试
 
 | 版本 | 内容 |
 |------|------|
-| **v5.6.0** | **零闪烁零掉帧截图重构**（移除 WS_EX_LAYERED，改纯双缓冲 Popup + 首帧预绘制 + 窗口矩形快照即时绘制）；**多引擎离线 OCR 与表格/公式能力**（集成 `RapidOcrNet 4.2` + 飞桨 `PP-OCRv5 Mobile` 默认 ~100ms / `PP-OCRv6 Small·Tiny`、纯 C# `SLANet-plus` 离线表格转 Markdown/Excel、视觉大模型公式/排版识别、空间感知智能排版）；**多引擎翻译与异步解耦**（新增谷歌免费翻译双端点免 Key 容错 + OpenAI 兼容 / 本地 Ollama + 方向点击切换与超时处理）；**性能与安全升级**（HBITMAP 零编解码直通、大图 JPEG 压缩、HTTP/2 与 Token 预热自愈、DPAPI 密钥加密、多屏负坐标恢复）；**极简非毛玻璃 UI**（独立双栏栏头、内联真取消进度条、字体持久化、TTS 预取与合并导出） |
+| **v6.23** | **品牌升级为 BabelLens**；**在线精度 × 离线 2D 空间坐标并行融合**（全局单调 DP + 锚点间隙 1-to-1 位置全量替换，百度无坐标接口可选「离线排版」勾选框自由开关）；**离线 OCR 精度大跃升**（切换 `v4_det_mobile + v5_rec_mobile` 融合组合 + 窄小/大表格自适应 1.5x–2.0x 无振铃放大 + 四边独立背景延展 + 多行并行识别）；**首页双向同步级联命令栏**（移除冗余截图按钮，一级选引擎、二级选模型/模式并与设置页实时双向同步，朗读/语音合并为标准 `SplitButton`）；**饱满字体与 Fluent 2 界面打磨**（支持鸿蒙黑体 / MiSans / 霞鹜文楷屏幕版全局字体栈、纯矢量图标、修复单实例二次激活唤窗与谷歌中英混排透传 Bug） |
+| v5.6.0 | **零闪烁零掉帧截图重构**（移除 WS_EX_LAYERED，改纯双缓冲 Popup + 首帧预绘制 + 窗口矩形快照即时绘制）；**多引擎离线 OCR 与表格/公式能力**（集成 `RapidOcrNet 4.2` + 飞桨 `PP-OCRv5 Mobile` 默认 ~100ms / `PP-OCRv6 Small·Tiny`、纯 C# `SLANet-plus` 离线表格转 Markdown/Excel、视觉大模型公式/排版识别、空间感知智能排版）；**多引擎翻译与异步解耦**（新增谷歌免费翻译双端点免 Key 容错 + OpenAI 兼容 / 本地 Ollama + 方向点击切换与超时处理）；**性能与安全升级**（HBITMAP 零编解码直通、大图 JPEG 压缩、HTTP/2 与 Token 预热自愈、DPAPI 密钥加密、多屏负坐标恢复）；**极简非毛玻璃 UI**（独立双栏栏头、内联真取消进度条、字体持久化、TTS 预取与合并导出） |
 | v5.5.7 | 截图结束立即隐藏遮罩并恢复光标（修复 F1 等截图工具被拦截）；移除快捷键悬浮提示 |
 | v5.5.6 | 空闲降频渲染、脏矩形上传、GDI 资源缓存等性能优化 |
 | v5.5.5 | 标识符（下划线/驼峰）翻译；截图期间拦截 Win 键 |

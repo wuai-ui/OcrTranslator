@@ -1,8 +1,8 @@
-﻿# 凝光 OCR 卸载脚本
+﻿# BabelLens 卸载脚本
 # 既支持从安装目录内运行（"应用和功能"卸载入口），也支持从仓库 installer 目录运行
 $ErrorActionPreference = "Continue"
 
-$appName = "凝光 OCR"
+$appName = "BabelLens"
 $appId = "OcrTranslator"
 $installDir = Join-Path $env:LOCALAPPDATA "Programs\$appId"
 

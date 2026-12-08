@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:OcrTranslator.ViewModels"
-    Title="凝光 OCR - 控制中心">
+    Title="BabelLens - 控制中心">
 
     <Grid Background="{ThemeResource WindowBackgroundBrush}">
         <Grid.RowDefinitions>
@@ -264,9 +264,9 @@
 
                     <!-- 关于 -->
                     <StackPanel x:Name="AboutPanel" Visibility="Collapsed" Spacing="12">
-                        <TextBlock Text="关于 凝光 OCR" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="关于 BabelLens" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
                         <controls:SettingsCard Header="版本" Description=".NET 10 + WinUI 3 + Windows App SDK 2.5">
-                            <TextBlock Text="v5.6.0" FontSize="14" Foreground="{ThemeResource TextPrimaryBrush}"/>
+                            <TextBlock Text="v6.23" FontSize="14" Foreground="{ThemeResource TextPrimaryBrush}"/>
                         </controls:SettingsCard>
                         <controls:SettingsCard Header="架构" Description="极简纯色分层 + 物理像素直通截图 + 多引擎路由（云端/离线）">
                             <TextBlock Text="by.ACCE" FontSize="13" Foreground="{ThemeResource TextSecondaryBrush}"/>

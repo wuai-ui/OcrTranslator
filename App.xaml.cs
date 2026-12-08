@@ -26,7 +26,7 @@ public partial class App : Application
     public App()
     {
         Logger.Info("App", "========================================");
-        Logger.Info("App", "凝光 OCR v5.6.0 应用启动");
+        Logger.Info("App", "BabelLens v6.23 应用启动");
         Logger.Info("App", $"日志目录: {Logger.GetLogDirectory()}");
         try
         {
@@ -136,7 +136,7 @@ public partial class App : Application
         services.AddHttpClient("model-download", c =>
         {
             c.Timeout = TimeSpan.FromMinutes(10);
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("OcrTranslator/5.6");
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("BabelLens/6.23");
         }).ConfigurePrimaryHttpMessageHandler(CreatePrimaryHandler);
 
         // 基础设施

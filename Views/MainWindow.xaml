@@ -3,7 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:tb="using:H.NotifyIcon"
-    Title="凝光 OCR">
+    Title="BabelLens">
 
     <!-- 原生 Fluent 2 规范工作台：40px 纯净标题栏 + 50px 级联命令栏 + 1px 通栏宽裕双栏编辑区 + 30px 引擎状态底栏 -->
     <Grid Background="{ThemeResource WindowBackgroundBrush}">
@@ -16,7 +16,7 @@
         </Grid.RowDefinitions>
 
         <!-- 系统托盘图标 -->
-        <tb:TaskbarIcon x:Name="TrayIcon" ToolTipText="凝光 OCR" DoubleClickCommand="{x:Bind ShowWindowCommand}">
+        <tb:TaskbarIcon x:Name="TrayIcon" ToolTipText="BabelLens" DoubleClickCommand="{x:Bind ShowWindowCommand}">
             <tb:TaskbarIcon.ContextFlyout>
                 <MenuFlyout>
                     <MenuFlyoutItem Text="截图识别" Command="{x:Bind TrayCaptureCommand}"/>
@@ -46,7 +46,7 @@
                             </Canvas>
                         </Viewbox>
                     </Border>
-                    <TextBlock Text="凝光 OCR" FontSize="13.5" FontWeight="Medium"
+                    <TextBlock Text="BabelLens" FontSize="13.5" FontWeight="Medium"
                                Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>

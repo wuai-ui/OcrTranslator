@@ -1,4 +1,4 @@
-﻿# 凝光 OCR 一键安装脚本（每用户安装，免管理员）
+﻿# BabelLens 一键安装脚本（每用户安装，免管理员）
 # 安装位置：%LOCALAPPDATA%\Programs\OcrTranslator
 # 动作：复制 Release 发布文件 + 创建桌面/开始菜单快捷方式 + 注册"应用和功能"卸载项
 # 用法：先运行 publish.ps1 生成 Release，再双击 安装.cmd（或 powershell -File install.ps1 [-SourceDir 目录]）
@@ -7,7 +7,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-$appName = "凝光 OCR"
+$appName = "BabelLens"
 $appId = "OcrTranslator"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $repoRoot = Split-Path -Parent $scriptDir
@@ -71,5 +71,5 @@ Write-Host "  程序   : $exePath"
 Write-Host "  版本   : $version"
 Write-Host "  桌面   : $appName.lnk"
 Write-Host ""
-Write-Host "注意：目标机需已安装 .NET 10 Desktop Runtime 与 Windows App SDK 1.7 Runtime" -ForegroundColor Yellow
+Write-Host "注意：目标机需已安装 .NET 10 Desktop Runtime 与 Windows App SDK 2.5 Runtime" -ForegroundColor Yellow
 Write-Host "（首次启动程序会自动检测并提示下载）" -ForegroundColor Yellow

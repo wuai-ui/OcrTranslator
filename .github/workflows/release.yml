@@ -28,19 +28,25 @@ jobs:
       - name: Restore & Build (Release x64, framework-dependent)
         run: msbuild OcrTranslator.csproj -p:Configuration=Release -p:Platform=x64 -p:SelfContained=false -p:WindowsAppSDKSelfContained=false -restore
 
-      - name: Zip package
-        run: Compress-Archive -Path bin\x64\Release\net10.0-windows10.0.19041.0\* -DestinationPath OcrTranslator_v5.6.0_x64.zip
+      - name: Trim non-win-x64 runtimes & Zip package
+        run: |
+          $pub = "bin\x64\Release\net10.0-windows10.0.19041.0"
+          $rt = Join-Path $pub "runtimes"
+          if (Test-Path $rt) {
+            Get-ChildItem $rt -Directory | Where-Object { $_.Name -notin @("win-x64", "win") } | Remove-Item -Recurse -Force
+          }
+          Compress-Archive -Path "$pub\*" -DestinationPath BabelLens_v6.23_x64.zip
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OcrTranslator_v5.6.0_x64
-          path: OcrTranslator_v5.6.0_x64.zip
+          name: BabelLens_v6.23_x64
+          path: BabelLens_v6.23_x64.zip
           retention-days: 30
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: OcrTranslator_v5.6.0_x64.zip
+          files: BabelLens_v6.23_x64.zip
           generate_release_notes: true

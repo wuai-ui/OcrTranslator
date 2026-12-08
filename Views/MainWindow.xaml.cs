@@ -1274,7 +1274,7 @@ namespace OcrTranslator.Views
                 WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
                 picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.MusicLibrary;
                 picker.FileTypeChoices.Add("MP3 音频", new List<string> { ".mp3" });
-                picker.SuggestedFileName = $"凝光OCR_{DateTime.Now:yyyyMMdd_HHmmss}";
+                picker.SuggestedFileName = $"BabelLens_{DateTime.Now:yyyyMMdd_HHmmss}";
 
                 var file = await picker.PickSaveFileAsync();
                 if (file != null)
