@@ -50,7 +50,12 @@ public sealed class GoogleFreeTranslator : ITranslator
                 lastError = new Exception($"HTTP {(int)resp.StatusCode}");
             }
         }
-        catch (OperationCanceledException) { throw; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (TaskCanceledException ex)
+        {
+            Logger.Warn("GoogleTrans", "主端点请求超时，切换备用端点");
+            lastError = new TimeoutException("连接 translate.google.com 超时（请检查代理规则是否把 OcrTranslator.exe 设为了 DIRECT 直连）", ex);
+        }
         catch (Exception ex)
         {
             string root = GetRootMessage(ex);
@@ -78,7 +83,12 @@ public sealed class GoogleFreeTranslator : ITranslator
                 lastError = new Exception($"HTTP {(int)resp.StatusCode}");
             }
         }
-        catch (OperationCanceledException) { throw; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (TaskCanceledException ex)
+        {
+            Logger.Warn("GoogleTrans", "备用端点请求超时");
+            lastError = new TimeoutException("连接谷歌翻译超时（请检查代理规则是否把 OcrTranslator.exe 设为了 DIRECT 直连）", ex);
+        }
         catch (Exception ex)
         {
             string root = GetRootMessage(ex);
@@ -86,7 +96,7 @@ public sealed class GoogleFreeTranslator : ITranslator
             lastError = new Exception(root, ex);
         }
 
-        throw new Exception($"谷歌翻译请求失败（{lastError?.Message}）");
+        throw new Exception($"谷歌翻译失败：{lastError?.Message}");
     }
 
     private static string GetRootMessage(Exception ex)

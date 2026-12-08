@@ -146,14 +146,22 @@ public partial class MainViewModel : ObservableObject
             if (string.IsNullOrEmpty(trans))
                 TranslateFailed?.Invoke("无翻译结果");
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
-            // 被新翻译请求取代或主动取消
+            // 仅在真正被新请求或用户主动取消时静默
+        }
+        catch (TaskCanceledException)
+        {
+            if (cts.IsCancellationRequested) return;
+            TranslateElapsed = string.Empty;
+            Logger.Warn("MainViewModel", "翻译请求超时");
+            TranslateFailed?.Invoke("请求超时，请检查网络连接或代理分流规则");
         }
         catch (Exception ex)
         {
             if (cts.IsCancellationRequested) return;
             TranslateElapsed = string.Empty;
+            Logger.Warn("MainViewModel", $"翻译失败: {ex.Message}");
             TranslateFailed?.Invoke(ex.Message);
         }
         finally

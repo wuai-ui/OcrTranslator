@@ -119,10 +119,10 @@ public partial class App : Application
         RegisterBaiduClient("baidu-trans", TimeSpan.FromSeconds(12));
         RegisterBaiduClient("baidu-tts", TimeSpan.FromSeconds(15));
         RegisterBaiduClient("openai-trans", TimeSpan.FromSeconds(60));
-        // 谷歌免费翻译：实测在本地 TUN/代理下 HTTP/1.1 (203ms) 远稳于且快于 HTTP/2 (555ms)，并挂载瞬时重试
+        // 谷歌免费翻译：实测 HTTP/1.1 极速稳定；GoogleFreeTranslator 内置主备双端点容错，不叠加 RetryHandler 避免超时被放大到 30 秒
         services.AddHttpClient("google-trans", c =>
         {
-            c.Timeout = TimeSpan.FromSeconds(12);
+            c.Timeout = TimeSpan.FromSeconds(8);
             c.DefaultRequestVersion = HttpVersion.Version11;
             c.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact;
             c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
@@ -132,9 +132,8 @@ public partial class App : Application
             AutomaticDecompression = DecompressionMethods.All,
             PooledConnectionLifetime = TimeSpan.FromMinutes(3),
             PooledConnectionIdleTimeout = TimeSpan.FromSeconds(45),
-            ConnectTimeout = TimeSpan.FromSeconds(6),
-        })
-        .AddHttpMessageHandler<RetryHandler>();
+            ConnectTimeout = TimeSpan.FromSeconds(4),
+        });
         services.AddHttpClient("model-download", c =>
         {
             c.Timeout = TimeSpan.FromMinutes(10);
