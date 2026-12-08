@@ -71,16 +71,11 @@
         <Setter Property="BorderThickness" Value="0"/>
     </Style>
 
-    <!-- 工具栏精简下拉框 -->
+    <!-- 标准下拉框（不设固定 Height，防止带 Header 的下拉框在浮层中被压扁） -->
     <Style x:Key="ToolbarComboBox" TargetType="ComboBox">
         <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="MinHeight" Value="30"/>
-        <Setter Property="Height" Value="30"/>
-        <Setter Property="Padding" Value="10,4,26,4"/>
+        <Setter Property="MinHeight" Value="32"/>
         <Setter Property="FontSize" Value="12"/>
-        <Setter Property="Background" Value="{ThemeResource SubtleControlBrush}"/>
-        <Setter Property="BorderBrush" Value="{ThemeResource SubtleBorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
     </Style>
 
     <!-- 方向切换胶囊按钮 -->

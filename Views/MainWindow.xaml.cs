@@ -613,7 +613,6 @@ namespace OcrTranslator.Views
                 && !string.IsNullOrWhiteSpace(_settings.VoiceSecretKey);
             var ttsVis = hasTtsKeys ? Visibility.Visible : Visibility.Collapsed;
             if (PlaySpeechButton != null) PlaySpeechButton.Visibility = ttsVis;
-            if (VoiceOptionsBtn != null) VoiceOptionsBtn.Visibility = ttsVis;
             if (SpeakTranslatedBtn != null) SpeakTranslatedBtn.Visibility = ttsVis;
 
             if (LeftFontFlyout != null && RightFontFlyout != null)
@@ -915,6 +914,9 @@ namespace OcrTranslator.Views
         }
 
         // ── TTS 朗读（预取下一段 + 长文本分片合并下载 + 硬切保护） ──
+
+        private void PlaySpeechSplitButton_Click(SplitButton sender, SplitButtonClickEventArgs args)
+            => PlaySpeechButton_Click(sender, new RoutedEventArgs());
 
         private async void PlaySpeechButton_Click(object sender, RoutedEventArgs e)
         {

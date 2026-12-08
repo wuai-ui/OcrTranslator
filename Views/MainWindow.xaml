@@ -71,23 +71,15 @@
                         </StackPanel>
                     </Button>
 
-                    <Button x:Name="PlaySpeechButton" Style="{StaticResource GhostTextButton}"
-                            Click="PlaySpeechButton_Click" ToolTipService.ToolTip="朗读文本">
-                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                            <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="11" Foreground="{ThemeResource TextSecondaryBrush}"/>
-                            <TextBlock x:Name="PlayText" Text="朗读" VerticalAlignment="Center"/>
+                    <SplitButton x:Name="PlaySpeechButton" Height="32" CornerRadius="6"
+                                 Click="PlaySpeechSplitButton_Click" ToolTipService.ToolTip="朗读文本（点右侧箭头调整音色与导出 MP3）">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="11"/>
+                            <TextBlock x:Name="PlayText" Text="朗读" FontSize="12" VerticalAlignment="Center"/>
                         </StackPanel>
-                    </Button>
-
-                    <Button x:Name="VoiceOptionsBtn" Style="{StaticResource GhostTextButton}"
-                            ToolTipService.ToolTip="语音与音频下载选项">
-                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE7F3;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}"/>
-                            <TextBlock Text="语音" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <Button.Flyout>
-                            <Flyout Placement="BottomEdgeAlignedLeft">
-                                <StackPanel Spacing="10" Width="264">
+                        <SplitButton.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel Spacing="12" Width="264">
                                     <ComboBox x:Name="SpeechTargetComboBox" SelectedIndex="0" HorizontalAlignment="Stretch"
                                               Header="朗读目标" Style="{StaticResource ToolbarComboBox}">
                                         <ComboBoxItem Content="朗读原文"/>
@@ -109,17 +101,17 @@
                                     <ComboBox x:Name="VoiceComboBox" HorizontalAlignment="Stretch"
                                               Header="音色" Style="{StaticResource ToolbarComboBox}"/>
                                     <Border Height="1" Background="{ThemeResource CardBorderBrush}" Margin="0,2"/>
-                                    <Button x:Name="DownloadSpeechButton" HorizontalAlignment="Stretch"
-                                            Style="{StaticResource ToolbarButton}" Click="DownloadSpeechButton_Click">
+                                    <Button x:Name="DownloadSpeechButton" HorizontalAlignment="Stretch" Height="32"
+                                            CornerRadius="6" Click="DownloadSpeechButton_Click">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <FontIcon Glyph="&#xE896;" FontSize="13"/>
-                                            <TextBlock Text="导出本次完整朗读音频 (.mp3)"/>
+                                            <TextBlock Text="导出本次完整朗读音频 (.mp3)" FontSize="12"/>
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
                             </Flyout>
-                        </Button.Flyout>
-                    </Button>
+                        </SplitButton.Flyout>
+                    </SplitButton>
                 </StackPanel>
 
                 <!-- 中间弹性拖拽区：仅此区域绑定 SetTitleBar，确保左右交互按钮 100% 可点 -->
