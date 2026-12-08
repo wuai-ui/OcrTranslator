@@ -129,12 +129,51 @@ public class OcrLayoutFormatterTests
     [Fact]
     public void SameVisualLine_ChinesePiecesJoinWithoutExtraSpace()
     {
+        // 紧密相连（gap = 2px < 0.45*20）：中文无缝直连
         var lines = new[]
         {
-            new OcrLayoutFormatter.TextBoxLine("你好", Top: 10, Left: 10, Height: 20),
-            new OcrLayoutFormatter.TextBoxLine("世界", Top: 14, Left: 80, Height: 20),
+            new OcrLayoutFormatter.TextBoxLine("你好", Top: 10, Left: 10, Height: 20, Width: 40),
+            new OcrLayoutFormatter.TextBoxLine("世界", Top: 12, Left: 52, Height: 20, Width: 40),
         };
         Assert.Equal("你好世界", OcrLayoutFormatter.Format(lines));
+    }
+
+    [Fact]
+    public void SameVisualLine_ButtonGroupWithMediumGap_SeparatedByDoubleSpace()
+    {
+        // 并排按钮/Tab（gap = 22px ≈ 1.1*20）：插入双空格清晰分隔
+        var lines = new[]
+        {
+            new OcrLayoutFormatter.TextBoxLine("管理单位+监测对象类型", Top: 10, Left: 10, Height: 20, Width: 180),
+            new OcrLayoutFormatter.TextBoxLine("管理单位+电压等级", Top: 10, Left: 212, Height: 20, Width: 140),
+            new OcrLayoutFormatter.TextBoxLine("监测对象类型+电压等级", Top: 10, Left: 374, Height: 20, Width: 170),
+        };
+        Assert.Equal("管理单位+监测对象类型  管理单位+电压等级  监测对象类型+电压等级", OcrLayoutFormatter.Format(lines));
+    }
+
+    [Fact]
+    public void SameVisualLine_TableColumnsWithLargeGap_SeparatedByTab()
+    {
+        // 无边框表格各列（gap = 60px = 3.0*20 >= 1.8H）：用 Tab 制表符分列
+        var lines = new[]
+        {
+            new OcrLayoutFormatter.TextBoxLine("资产类别", Top: 10, Left: 10, Height: 20, Width: 80),
+            new OcrLayoutFormatter.TextBoxLine("核心标的", Top: 10, Left: 150, Height: 20, Width: 80),
+            new OcrLayoutFormatter.TextBoxLine("最新报价", Top: 10, Left: 300, Height: 20, Width: 80),
+        };
+        Assert.Equal("资产类别\t核心标的\t最新报价", OcrLayoutFormatter.Format(lines));
+    }
+
+    [Fact]
+    public void VerticallyStackedSameColumn_DoesNotMergeIntoOneLine()
+    {
+        // 同列上下紧挨折行（水平完全重叠）：即使垂直很近也不合并为同行
+        var lines = new[]
+        {
+            new OcrLayoutFormatter.TextBoxLine("贵金", Top: 10, Left: 10, Height: 20, Width: 40),
+            new OcrLayoutFormatter.TextBoxLine("属", Top: 22, Left: 10, Height: 20, Width: 20),
+        };
+        Assert.Equal("贵金\n属", OcrLayoutFormatter.Format(lines));
     }
 
     [Fact]
@@ -142,8 +181,8 @@ public class OcrLayoutFormatterTests
     {
         var lines = new[]
         {
-            new OcrLayoutFormatter.TextBoxLine("Hello", Top: 10, Left: 10, Height: 20),
-            new OcrLayoutFormatter.TextBoxLine("World", Top: 12, Left: 90, Height: 20),
+            new OcrLayoutFormatter.TextBoxLine("Hello", Top: 10, Left: 10, Height: 20, Width: 50),
+            new OcrLayoutFormatter.TextBoxLine("World", Top: 12, Left: 65, Height: 20, Width: 50),
         };
         Assert.Equal("Hello World", OcrLayoutFormatter.Format(lines));
     }
@@ -153,10 +192,21 @@ public class OcrLayoutFormatterTests
     {
         var lines = new[]
         {
-            new OcrLayoutFormatter.TextBoxLine("Line 2", Top: 50, Left: 10, Height: 20),
-            new OcrLayoutFormatter.TextBoxLine("Line 1", Top: 10, Left: 10, Height: 20),
+            new OcrLayoutFormatter.TextBoxLine("Line 2", Top: 36, Left: 10, Height: 20, Width: 60),
+            new OcrLayoutFormatter.TextBoxLine("Line 1", Top: 10, Left: 10, Height: 20, Width: 60),
         };
         Assert.Equal("Line 1\nLine 2", OcrLayoutFormatter.Format(lines));
+    }
+
+    [Fact]
+    public void LargeVerticalGap_InsertsBlankLineBetweenParagraphs()
+    {
+        var lines = new[]
+        {
+            new OcrLayoutFormatter.TextBoxLine("标题", Top: 10, Left: 10, Height: 20, Width: 40),
+            new OcrLayoutFormatter.TextBoxLine("正文内容", Top: 65, Left: 10, Height: 20, Width: 80),
+        };
+        Assert.Equal("标题\n\n正文内容", OcrLayoutFormatter.Format(lines));
     }
 }
 

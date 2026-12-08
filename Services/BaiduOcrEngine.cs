@@ -109,9 +109,10 @@ public sealed class BaiduOcrEngine : IOcrEngine
                     words,
                     loc.GetProperty("top").GetInt32(),
                     loc.GetProperty("left").GetInt32(),
-                    loc.GetProperty("height").GetInt32()));
+                    loc.GetProperty("height").GetInt32(),
+                    loc.TryGetProperty("width", out var widthProp) ? widthProp.GetInt32() : 0));
             else
-                linesData.Add(new OcrLayoutFormatter.TextBoxLine(words, 0, 0, 0));
+                linesData.Add(new OcrLayoutFormatter.TextBoxLine(words, 0, 0, 0, 0));
         }
 
         return OcrLayoutFormatter.Format(linesData);

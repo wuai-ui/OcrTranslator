@@ -104,12 +104,13 @@ public sealed class WindowsNativeOcrEngine : IOcrEngine
             {
                 int minTop = (int)line.Words.Min(w => w.BoundingRect.Y);
                 int minLeft = (int)line.Words.Min(w => w.BoundingRect.X);
+                int maxRight = (int)line.Words.Max(w => w.BoundingRect.X + w.BoundingRect.Width);
                 int maxH = Math.Max(1, (int)line.Words.Max(w => w.BoundingRect.Height));
-                lines.Add(new OcrLayoutFormatter.TextBoxLine(lineText, minTop, minLeft, maxH));
+                lines.Add(new OcrLayoutFormatter.TextBoxLine(lineText, minTop, minLeft, maxH, Math.Max(0, maxRight - minLeft)));
             }
             else
             {
-                lines.Add(new OcrLayoutFormatter.TextBoxLine(lineText, 0, 0, 0));
+                lines.Add(new OcrLayoutFormatter.TextBoxLine(lineText, 0, 0, 0, 0));
             }
         }
 

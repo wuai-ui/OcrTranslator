@@ -76,7 +76,8 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             b.Text,
             (int)b.Box.Y1,
             (int)b.Box.X1,
-            Math.Max(1, (int)b.Box.Height))).ToList();
+            Math.Max(1, (int)b.Box.Height),
+            Math.Max(0, (int)b.Box.Width))).ToList();
         return OcrLayoutFormatter.Format(lines);
     }
 
