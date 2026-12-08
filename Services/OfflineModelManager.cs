@@ -9,14 +9,15 @@ using System.Threading.Tasks;
 namespace OcrTranslator.Services;
 
 /// <summary>
-/// 本地离线 OCR 模型（飞桨 PP-OCRv6 ONNX）管理器：
-/// 负责模型路径解析、就绪检查、ModelScope 国内高速源按需下载（原子落盘防损坏）与清理。
-/// 模型存放在 %LOCALAPPDATA%\GeekOCR_v4\models\v6\，程序更新不会丢失已下载模型。
+/// 本地离线 OCR 模型管理器（ModelScope 国内高速源按需下载 + 原子落盘）：
+/// - v5-mobile（默认极速主力，约 20 MB，中英混排实测 ~114ms，精度与速度最佳平衡）
+/// - v6-small（50 语多语言档，约 31 MB，实测 ~650ms，适合日/韩/欧洲多语混排）
+/// 模型存放在 %LOCALAPPDATA%\GeekOCR_v4\models\，程序更新不会丢失。
 /// </summary>
 public sealed class OfflineModelManager
 {
-    public const string TierSmall = "small";
-    public const string TierMedium = "medium";
+    public const string TierV5Mobile = "v5-mobile";
+    public const string TierV6Small = "v6-small";
 
     private const string ModelScopeBase = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0";
 
@@ -25,33 +26,70 @@ public sealed class OfflineModelManager
 
     public OfflineModelManager(IHttpClientFactory httpFactory) => _httpFactory = httpFactory;
 
-    public static string ModelsRootDir { get; } = Path.Combine(
+    public static string ModelsBaseDir { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "GeekOCR_v4", "models", "v6");
+        "GeekOCR_v4", "models");
 
     public sealed record ModelFileSpec(string FileName, string Url, long MinValidBytes);
 
     public sealed record ModelPaths(string DetPath, string ClsPath, string RecPath, string DictPath);
 
-    /// <summary>获取指定档位（small / medium）所需的 4 个模型文件定义。</summary>
-    public static IReadOnlyList<ModelFileSpec> GetFileSpecs(string tier)
+    /// <summary>规范化档位标识：兼容旧配置（small -> v6-small；纯 CPU 过慢的 medium 自动迁移至 v5-mobile）。</summary>
+    public static string NormalizeTier(string? tier)
     {
-        bool isMedium = string.Equals(tier, TierMedium, StringComparison.OrdinalIgnoreCase);
-        string size = isMedium ? "medium" : "small";
+        if (string.Equals(tier, TierV6Small, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(tier, "small", StringComparison.OrdinalIgnoreCase))
+            return TierV6Small;
 
+        return TierV5Mobile;
+    }
+
+    public static string GetDisplayName(string? tier)
+        => NormalizeTier(tier) == TierV6Small ? "PP-OCRv6 多语" : "PP-OCRv5 极速";
+
+    public static string GetTierDirectory(string? tier)
+        => Path.Combine(ModelsBaseDir, NormalizeTier(tier) == TierV6Small ? "v6" : "v5");
+
+    /// <summary>获取指定档位所需的 4 个模型文件定义。</summary>
+    public static IReadOnlyList<ModelFileSpec> GetFileSpecs(string? tier)
+    {
+        if (NormalizeTier(tier) == TierV6Small)
+        {
+            return new[]
+            {
+                new ModelFileSpec(
+                    "PP-OCRv6_det_small.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx",
+                    100_000),
+                new ModelFileSpec(
+                    "PP-OCRv6_rec_small.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx",
+                    500_000),
+                new ModelFileSpec(
+                    "ppocrv6_small_dict.txt",
+                    $"{ModelScopeBase}/paddle/PP-OCRv6/rec/PP-OCRv6_rec_small/ppocrv6_dict.txt",
+                    10_000),
+                new ModelFileSpec(
+                    "ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv5/cls/ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx",
+                    100_000),
+            };
+        }
+
+        // 默认主力：PP-OCRv5 Mobile（中英日混排，纯 CNN 架构，桌面 CPU 实测 ~114ms）
         return new[]
         {
             new ModelFileSpec(
-                $"PP-OCRv6_det_{size}.onnx",
-                $"{ModelScopeBase}/onnx/PP-OCRv6/det/PP-OCRv6_det_{size}.onnx",
+                "ch_PP-OCRv5_det_mobile.onnx",
+                $"{ModelScopeBase}/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx",
                 100_000),
             new ModelFileSpec(
-                $"PP-OCRv6_rec_{size}.onnx",
-                $"{ModelScopeBase}/onnx/PP-OCRv6/rec/PP-OCRv6_rec_{size}.onnx",
+                "ch_PP-OCRv5_rec_mobile.onnx",
+                $"{ModelScopeBase}/onnx/PP-OCRv5/rec/ch_PP-OCRv5_rec_mobile.onnx",
                 500_000),
             new ModelFileSpec(
-                $"ppocrv6_{size}_dict.txt",
-                $"{ModelScopeBase}/paddle/PP-OCRv6/rec/PP-OCRv6_rec_{size}/ppocrv6_dict.txt",
+                "ppocrv5_dict.txt",
+                $"{ModelScopeBase}/paddle/PP-OCRv5/rec/ch_PP-OCRv5_rec_mobile/ppocrv5_dict.txt",
                 10_000),
             new ModelFileSpec(
                 "ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx",
@@ -60,24 +98,23 @@ public sealed class OfflineModelManager
         };
     }
 
-    /// <summary>解析指定档位的本地模型路径（cls 优先复用程序自带副本）。</summary>
-    public static ModelPaths ResolvePaths(string tier)
+    /// <summary>解析指定档位的本地模型路径（cls 优先复用程序随包副本）。</summary>
+    public static ModelPaths ResolvePaths(string? tier)
     {
+        string dir = GetTierDirectory(tier);
         var specs = GetFileSpecs(tier);
-        string detPath = Path.Combine(ModelsRootDir, specs[0].FileName);
-        string recPath = Path.Combine(ModelsRootDir, specs[1].FileName);
-        string dictPath = Path.Combine(ModelsRootDir, specs[2].FileName);
+        string detPath = Path.Combine(dir, specs[0].FileName);
+        string recPath = Path.Combine(dir, specs[1].FileName);
+        string dictPath = Path.Combine(dir, specs[2].FileName);
 
-        // 方向分类器优先复用 RapidOcrNet 随包拷贝的 models/v5 副本，避免重复下载
         string bundledCls = Path.Combine(AppContext.BaseDirectory, "models", "v5", specs[3].FileName);
-        string localCls = Path.Combine(ModelsRootDir, specs[3].FileName);
+        string localCls = Path.Combine(dir, specs[3].FileName);
         string clsPath = File.Exists(bundledCls) ? bundledCls : localCls;
 
         return new ModelPaths(detPath, clsPath, recPath, dictPath);
     }
 
-    /// <summary>检查指定档位模型是否已全部就绪。</summary>
-    public bool IsReady(string tier)
+    public bool IsReady(string? tier)
     {
         var specs = GetFileSpecs(tier);
         var paths = ResolvePaths(tier);
@@ -87,13 +124,13 @@ public sealed class OfflineModelManager
             && IsValidFile(paths.ClsPath, specs[3].MinValidBytes);
     }
 
-    /// <summary>获取状态展示文本（如 "已就绪 (31.4 MB)" 或 "未下载"）。</summary>
-    public string GetStatusText(string tier)
+    public string GetStatusText(string? tier)
     {
-        if (!IsReady(tier))
-            return tier == TierMedium ? "未下载（约 138 MB）" : "未下载（约 31 MB）";
+        string norm = NormalizeTier(tier);
+        if (!IsReady(norm))
+            return norm == TierV6Small ? "未下载（约 31 MB · 50 语）" : "未下载（约 20 MB · 约 120ms 秒出）";
 
-        var paths = ResolvePaths(tier);
+        var paths = ResolvePaths(norm);
         long total = 0;
         foreach (var p in new[] { paths.DetPath, paths.RecPath, paths.DictPath, paths.ClsPath }.Distinct())
         {
@@ -102,15 +139,15 @@ public sealed class OfflineModelManager
         return $"已就绪（{total / (1024.0 * 1024.0):F1} MB）";
     }
 
-    /// <summary>下载缺失的模型文件（支持进度播报、取消、原子写入防残缺）。</summary>
-    public async Task<ModelPaths> EnsureDownloadedAsync(string tier, IProgress<string>? progress = null, CancellationToken ct = default)
+    public async Task<ModelPaths> EnsureDownloadedAsync(string? tier, IProgress<string>? progress = null, CancellationToken ct = default)
     {
+        string norm = NormalizeTier(tier);
         await _downloadLock.WaitAsync(ct);
         try
         {
-            Directory.CreateDirectory(ModelsRootDir);
-            var specs = GetFileSpecs(tier);
-            var paths = ResolvePaths(tier);
+            Directory.CreateDirectory(GetTierDirectory(norm));
+            var specs = GetFileSpecs(norm);
+            var paths = ResolvePaths(norm);
 
             var targets = new (ModelFileSpec Spec, string DestPath)[]
             {
@@ -124,7 +161,7 @@ public sealed class OfflineModelManager
             if (missing.Count == 0)
             {
                 progress?.Report("离线模型已就绪");
-                return ResolvePaths(tier);
+                return ResolvePaths(norm);
             }
 
             var client = _httpFactory.CreateClient("model-download");
@@ -184,8 +221,8 @@ public sealed class OfflineModelManager
                 }
             }
 
-            progress?.Report("PP-OCRv6 离线模型下载完成");
-            return ResolvePaths(tier);
+            progress?.Report($"{GetDisplayName(norm)} 模型下载完成");
+            return ResolvePaths(norm);
         }
         finally
         {
@@ -193,13 +230,14 @@ public sealed class OfflineModelManager
         }
     }
 
-    /// <summary>删除指定档位的本地模型文件以释放磁盘空间。</summary>
-    public void DeleteModels(string tier)
+    public void DeleteModels(string? tier)
     {
-        var specs = GetFileSpecs(tier);
-        foreach (var spec in specs.Take(3)) // 保留通用 cls（只有 ~1MB）
+        string norm = NormalizeTier(tier);
+        string dir = GetTierDirectory(norm);
+        var specs = GetFileSpecs(norm);
+        foreach (var spec in specs.Take(3))
         {
-            string p = Path.Combine(ModelsRootDir, spec.FileName);
+            string p = Path.Combine(dir, spec.FileName);
             try { if (File.Exists(p)) File.Delete(p); }
             catch (Exception ex) { Logger.Warn("OfflineModel", $"删除模型失败 {spec.FileName}: {ex.Message}"); }
         }

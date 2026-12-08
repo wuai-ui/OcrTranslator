@@ -10,8 +10,12 @@ public sealed class SettingsService
     /// <summary>OCR 引擎：auto（智能：通用优先本地已下模型，结构化走百度，无密钥兜底系统离线）/ rapid（PP-OCRv6 离线）/ baidu / windows。</summary>
     public string OcrProvider { get => AppSettings.GetString("OcrProvider", "auto") ?? "auto"; set => AppSettings.Set("OcrProvider", value); }
 
-    /// <summary>离线 PP-OCRv6 模型档位：small（约 31MB，均衡快速，推荐）/ medium（约 138MB，最高精度）。</summary>
-    public string OfflineOcrTier { get => AppSettings.GetString("OfflineOcrTier", OfflineModelManager.TierSmall) ?? OfflineModelManager.TierSmall; set => AppSettings.Set("OfflineOcrTier", value); }
+    /// <summary>离线 OCR 模型档位：v5-mobile（~20MB，实测 ~114ms 极速推荐）/ v6-small（~31MB，50 语高精度）。</summary>
+    public string OfflineOcrTier
+    {
+        get => OfflineModelManager.NormalizeTier(AppSettings.GetString("OfflineOcrTier", OfflineModelManager.TierV5Mobile));
+        set => AppSettings.Set("OfflineOcrTier", OfflineModelManager.NormalizeTier(value));
+    }
 
     /// <summary>翻译引擎：baidu / openai（支持本地 Ollama 或任意云端 OpenAI 兼容 API）。</summary>
     public string TranslateProvider { get => AppSettings.GetString("TranslateProvider", "baidu") ?? "baidu"; set => AppSettings.Set("TranslateProvider", value); }

@@ -161,7 +161,7 @@ namespace OcrTranslator.Views
             // 引擎选择
             _isLoading = true;
             SelectComboByTag(OcrProviderComboBox, _settings.OcrProvider, "auto");
-            SelectComboByTag(OfflineTierComboBox, _settings.OfflineOcrTier, OfflineModelManager.TierSmall);
+            SelectComboByTag(OfflineTierComboBox, _settings.OfflineOcrTier, OfflineModelManager.TierV5Mobile);
             SelectComboByTag(TranslateProviderComboBox, _settings.TranslateProvider, "baidu");
             _isLoading = false;
             RefreshOfflineModelStatus();
@@ -487,7 +487,7 @@ namespace OcrTranslator.Views
         }
 
         private string GetSelectedOfflineTier()
-            => (OfflineTierComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? OfflineModelManager.TierSmall;
+            => (OfflineTierComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? OfflineModelManager.TierV5Mobile;
 
         private void RefreshOfflineModelStatus()
         {
