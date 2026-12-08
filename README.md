@@ -11,9 +11,9 @@ Windows 截图 OCR → 翻译 → 朗读的一体化桌面工具。
 
 | 模块 | 说明 |
 |------|------|
-| **智能截图选区** | 纯 Win32 零闪烁双缓冲 Popup 窗口 + 禁用 DWM 过渡动画 + 首帧预绘制；自动检测窗口并高亮选框，单击即选或自由框选，全程物理像素 |
-| **OCR 识别** | 多引擎智能路由：**本地高精度离线 OCR（RapidOcrNet + 飞桨 PP-OCRv6，纯 CPU 覆盖中/英/日 + 46 种拉丁语，ModelScope 一键按需下载）** + 百度云端 OCR（17 种模式含证件/票据/手写）+ Windows 系统原生离线兜底 |
-| **翻译** | 百度翻译（自动方向、混排限流退避、标识符规范化）+ **OpenAI 兼容接口**（可对接本地 Ollama 如 `translategemma:4b` / `hy-mt` 离线翻译或 DeepSeek 等云端模型） |
+| **智能截图选区** | 纯 Win32 零闪烁双缓冲 Popup 窗口 + 禁用 DWM 过渡动画 + 首帧预绘制 + 窗口矩形快照即时绘制；自动检测窗口并高亮选框，单击即选或自由框选，全程物理像素 |
+| **OCR 识别** | 多引擎智能路由：**本地高精度离线 OCR（RapidOcrNet + 飞桨 PP-OCRv5 Mobile / PP-OCRv6 Small·Tiny，纯 CPU 约 100ms，ModelScope 一键按需下载）** + **离线表格结构识别（SLANet-plus ONNX，支持 Markdown 与 Excel 制表符）** + **视觉大模型 OCR（公式 LaTeX / 复杂排版）** + 百度云端 OCR + Windows 系统原生离线兜底；内置空间感知智能排版 |
+| **翻译** | **谷歌免费翻译**（双端点免 Key 容错，支持代理直通）+ 百度翻译（自动方向、混排限流退避、标识符规范化）+ **OpenAI 兼容接口**（可对接本地 Ollama 或 DeepSeek 等云端模型），OCR 与翻译全异步解耦 |
 | **朗读（TTS）** | 百度语音合成，HTTP + WebSocket 双协议，4 分类 44 音色，支持下一段后台预取与多段合并导出 MP3 |
 | **快捷翻译** | `Shift+F`：读取选中文本 → 翻译 → 原地替换（带剪贴板序列号防误翻、目标窗口校验与原剪贴板自动恢复） |
 | **系统集成** | 托盘常驻、全局热键（冲突提示 + 可录制）、开机自启、多屏负坐标记忆、置顶、DPAPI 密钥加密 |
@@ -21,7 +21,7 @@ Windows 截图 OCR → 翻译 → 朗读的一体化桌面工具。
 
 ## 下载与运行
 
-1. 从 [Releases](https://github.com/zfstorm/OcrTranslator/releases/latest) 下载 `OcrTranslator_v5.5.7_x64.zip`
+1. 从 [Releases](https://github.com/zfstorm/OcrTranslator/releases/latest) 下载 `OcrTranslator_v5.6.0_x64.zip`
 2. 解压到任意目录，双击 `OcrTranslator.exe`
 
 **运行依赖**（框架依赖部署，不含运行时）：
@@ -33,13 +33,12 @@ Windows 截图 OCR → 翻译 → 朗读的一体化桌面工具。
 
 ## 首次使用
 
-打开「设置 → API 与密钥」，填写百度智能云的三组密钥：
+打开「设置 → API 与密钥」，按需选择引擎：
 
-- OCR：API Key / Secret Key
-- 语音合成（TTS）：API Key / Secret Key
-- 翻译：APP ID / 密钥
+- **免密钥开箱方案**：本地离线 OCR（一键下载 `PP-OCRv5 Mobile` 模型）+ 谷歌免费翻译（需网络代理）
+- **云端 / 大模型方案**：可选填 OpenAI 兼容接口（如 DeepSeek / 硅基流动 / 本地 Ollama）或百度智能云 OCR / 翻译 / TTS 密钥
 
-> 🔒 密钥仅保存在本机 `%LOCALAPPDATA%\GeekOCR_v4\settings.json`，不随仓库或安装包分发。
+> 🔒 所有密钥均经 Windows DPAPI 加密后仅保存在本机 `%LOCALAPPDATA%\GeekOCR_v4\settings.json`，不随仓库或安装包分发。
 
 ## 快捷键
 
@@ -62,7 +61,7 @@ Windows 截图 OCR → 翻译 → 朗读的一体化桌面工具。
 :: 编译（优先 VS MSBuild，未安装时自动回退 dotnet build）
 build.cmd
 
-:: 打包便携版 -> dist\OcrTranslator_v5.5.7_x64.zip
+:: 打包便携版 -> dist\OcrTranslator_v5.6.0_x64.zip
 publish.ps1
 
 :: 运行单元测试
@@ -79,21 +78,21 @@ dotnet test tests/OcrTranslator.Tests
 ```
 Abstractions/   引擎接口（IOcrEngine / ITranslator / ISpeechSynthesizer）
 Models/         OcrMode / VoiceInfo / VoiceCatalog / AppTheme
-Services/       百度 OCR/翻译/TTS、Token、设置、主题、热键、剪贴板、截图、日志
-Platform/       纯 Win32 分层窗口截图引擎 + P/Invoke 集中声明
+Services/       本地离线 OCR / 表格结构 / 视觉大模型 / 百度 OCR·翻译·TTS / 谷歌免费翻译 / OpenAI 兼容 / 智能排版 / 截图 / 设置等
+Platform/       纯 Win32 双缓冲 Popup 截图引擎 + P/Invoke 集中声明
 ViewModels/     MainViewModel / SettingsViewModel
-Views/          MainWindow / SettingsWindow / LoadingWindow
+Views/          MainWindow / SettingsWindow
 Styles/         Colors / Controls / Fonts / Theme 资源字典
 tests/          xUnit 单元测试
 ```
 
-**截图引擎**：`WS_EX_LAYERED` 分层窗口 + `UpdateLayeredWindowIndirect` 脏矩形上传，全程物理像素（PerMonitorV2），多屏/混合 DPI 无错位、拖动无闪烁。
+**截图引擎**：纯 Win32 无分层双缓冲 Popup 窗口 + 禁用 DWM 过渡动画 + 首帧预绘制 + 窗口矩形快照即时命中检测，全程物理像素（PerMonitorV2），多屏/混合 DPI 无错位、选区跟手零闪烁。
 
 ## 版本记录
 
 | 版本 | 内容 |
 |------|------|
-| **v5.6.0** | **零闪烁截图重构**（移除 WS_EX_LAYERED，改纯双缓冲 Popup + 首帧预绘制 + 禁 DWM 过渡动画）；**高精度离线 OCR**（集成 `RapidOcrNet 4.2` + 飞桨 **PP-OCRv6 Small/Medium** ONNX，ModelScope 国内源按需下载 + 后台预热 + 智能路由）；**性能与网络大升级**（物理像素 HBITMAP 零编解码直通、OCR 大图 JPEG 压缩、HTTP/2 + 自动解压 + Token 预热自愈、54003 退避、DPAPI 密钥加密、多屏负坐标恢复）；**极简非毛玻璃 UI**（独立双栏栏头、内联真取消进度条、字体切换持久化、TTS 预取与完整合并导出）+ **OpenAI 兼容 / 本地 Ollama 翻译** |
+| **v5.6.0** | **零闪烁零掉帧截图重构**（移除 WS_EX_LAYERED，改纯双缓冲 Popup + 首帧预绘制 + 窗口矩形快照即时绘制）；**多引擎离线 OCR 与表格/公式能力**（集成 `RapidOcrNet 4.2` + 飞桨 `PP-OCRv5 Mobile` 默认 ~100ms / `PP-OCRv6 Small·Tiny`、纯 C# `SLANet-plus` 离线表格转 Markdown/Excel、视觉大模型公式/排版识别、空间感知智能排版）；**多引擎翻译与异步解耦**（新增谷歌免费翻译双端点免 Key 容错 + OpenAI 兼容 / 本地 Ollama + 方向点击切换与超时处理）；**性能与安全升级**（HBITMAP 零编解码直通、大图 JPEG 压缩、HTTP/2 与 Token 预热自愈、DPAPI 密钥加密、多屏负坐标恢复）；**极简非毛玻璃 UI**（独立双栏栏头、内联真取消进度条、字体持久化、TTS 预取与合并导出） |
 | v5.5.7 | 截图结束立即隐藏遮罩并恢复光标（修复 F1 等截图工具被拦截）；移除快捷键悬浮提示 |
 | v5.5.6 | 空闲降频渲染、脏矩形上传、GDI 资源缓存等性能优化 |
 | v5.5.5 | 标识符（下划线/驼峰）翻译；截图期间拦截 Win 键 |
