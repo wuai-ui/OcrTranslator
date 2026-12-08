@@ -13,10 +13,13 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Grid x:Name="AppTitleBar" Grid.Row="0" Background="{ThemeResource WindowBackgroundBrush}">
-            <TextBlock Text="控制中心" VerticalAlignment="Center" Margin="14,0,0,0"
-                       FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}"/>
-        </Grid>
+        <Border Grid.Row="0" Background="{ThemeResource ChromeBackgroundBrush}"
+                BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1">
+            <Grid x:Name="AppTitleBar" Background="Transparent">
+                <TextBlock Text="控制中心" VerticalAlignment="Center" Margin="14,0,0,0"
+                           FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}"/>
+            </Grid>
+        </Border>
 
         <!-- IsSettingsVisible=False：隐藏 NavigationView 内置的底部"设置"齿轮 -->
         <NavigationView x:Name="SettingsNav" Grid.Row="1" PaneDisplayMode="Left"
@@ -269,10 +272,16 @@
             </ScrollViewer>
         </NavigationView>
 
-        <Border Grid.Row="2" Background="{ThemeResource CardBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="12">
+        <Border Grid.Row="2" Background="{ThemeResource ChromeBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="14,10">
             <Button x:Name="SaveButton" Content="保存并应用" HorizontalAlignment="Right"
-                    Background="{ThemeResource AccentBrush}" Foreground="{ThemeResource TextOnAccentBrush}"
-                    Width="120" CornerRadius="6" Click="SaveSettings_Click"/>
+                    Style="{StaticResource PrimaryActionButton}" Width="116" Click="SaveSettings_Click">
+                <Button.Resources>
+                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="AccentHoverBrush"/>
+                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="AccentPressedBrush"/>
+                    <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="TextOnAccentBrush"/>
+                    <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="TextOnAccentBrush"/>
+                </Button.Resources>
+            </Button>
         </Border>
     </Grid>
 </Window>

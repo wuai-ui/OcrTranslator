@@ -2,9 +2,9 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- 命名样式：克制、锐利、高信息密度，不破坏 WinUI 默认控件模板 -->
+    <!-- 命名样式：建筑级极简克制、无冗余套盒边框、清晰悬停/按压反馈 -->
 
-    <!-- 工作区卡片容器：纯净底面 + 1px 细边 -->
+    <!-- 工作区容器（设置页等需要局部卡片时复用） -->
     <Style x:Key="CardBorder" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CardBackgroundBrush}"/>
         <Setter Property="BorderBrush" Value="{ThemeResource CardBorderBrush}"/>
@@ -12,10 +12,10 @@
         <Setter Property="CornerRadius" Value="8"/>
     </Style>
 
-    <!-- 主 CTA 按钮（全局唯一强调按钮：截图识别） -->
+    <!-- 主 CTA 按钮（全局唯一高对比实心操作：墨黑/瓷白） -->
     <Style x:Key="PrimaryActionButton" TargetType="Button">
         <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="Height" Value="30"/>
         <Setter Property="Padding" Value="12,0"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -24,10 +24,21 @@
         <Setter Property="BorderThickness" Value="0"/>
     </Style>
 
-    <!-- 中性标准工具按钮 -->
+    <!-- 无边框幽灵文字按钮（顶栏次要操作：翻译 / 朗读 / 语音，告别满屏灰框） -->
+    <Style x:Key="GhostTextButton" TargetType="Button">
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+
+    <!-- 中性标准工具按钮（Flyout 内动作等） -->
     <Style x:Key="ToolbarButton" TargetType="Button">
         <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="MinHeight" Value="30"/>
         <Setter Property="Padding" Value="10,0"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Background" Value="{ThemeResource SubtleControlBrush}"/>
@@ -36,12 +47,12 @@
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
 
-    <!-- 幽灵图标按钮（标题栏 / 栏头轻量操作，无多余边框干扰） -->
+    <!-- 幽灵图标按钮（顶栏 / 栏头轻量操作） -->
     <Style x:Key="GhostIconButton" TargetType="Button">
-        <Setter Property="CornerRadius" Value="5"/>
-        <Setter Property="MinHeight" Value="28"/>
-        <Setter Property="MinWidth" Value="28"/>
-        <Setter Property="Padding" Value="6,0"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Padding" Value="0"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{ThemeResource TextSecondaryBrush}"/>
@@ -50,27 +61,39 @@
 
     <!-- 幽灵切换图标按钮（置顶） -->
     <Style x:Key="GhostToggleButton" TargetType="ToggleButton">
-        <Setter Property="CornerRadius" Value="5"/>
-        <Setter Property="MinHeight" Value="28"/>
-        <Setter Property="MinWidth" Value="28"/>
-        <Setter Property="Padding" Value="6,0"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Padding" Value="0"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{ThemeResource TextSecondaryBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
     </Style>
 
-    <!-- 工具栏下拉框 -->
+    <!-- 工具栏精简下拉框 -->
     <Style x:Key="ToolbarComboBox" TargetType="ComboBox">
         <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Padding" Value="10,4,26,4"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Background" Value="{ThemeResource SubtleControlBrush}"/>
         <Setter Property="BorderBrush" Value="{ThemeResource SubtleBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
 
-    <!-- 微徽章（字数/耗时/语言方向/快捷键胶囊） -->
+    <!-- 方向切换胶囊按钮 -->
+    <Style x:Key="DirectionPillButton" TargetType="Button">
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Padding" Value="6,2"/>
+        <Setter Property="MinHeight" Value="20"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Background" Value="{ThemeResource InteractiveAccentSubtleBrush}"/>
+        <Setter Property="Foreground" Value="{ThemeResource InteractiveAccentBrush}"/>
+    </Style>
+
+    <!-- 微徽章 -->
     <Style x:Key="MetricBadge" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource BadgeBackgroundBrush}"/>
         <Setter Property="CornerRadius" Value="4"/>

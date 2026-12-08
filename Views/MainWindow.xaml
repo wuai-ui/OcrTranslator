@@ -4,13 +4,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:tb="using:H.NotifyIcon">
 
-    <!-- 极简纯色分层表面（无毛玻璃）：纯净画布 + 精细 1px 分割线 + 清晰文字层级 -->
+    <!-- Swiss Studio 无框通栏工作台：48px 一体化顶栏 + 1px 细线双栏编辑区 + 28px 静默状态底栏 -->
     <Grid Background="{ThemeResource WindowBackgroundBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="40"/>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="48"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="28"/>
         </Grid.RowDefinitions>
 
         <!-- 系统托盘图标 -->
@@ -25,101 +25,68 @@
             </tb:TaskbarIcon.ContextFlyout>
         </tb:TaskbarIcon>
 
-        <!-- 一体化精简标题栏：左侧独立拖拽区 + 右侧系统级幽灵图标操作 -->
-        <Grid Grid.Row="0" Background="{ThemeResource WindowBackgroundBrush}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- 拖拽区：单独 SetTitleBar，避免与右侧按钮抢夺命中区域 -->
-            <Grid x:Name="AppTitleBar" Grid.Column="0" Background="Transparent">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0" Spacing="8">
-                    <Image Source="ms-appx:///Assets/app_32.png" Width="18" Height="18" VerticalAlignment="Center"/>
-                    <TextBlock Text="凝光 OCR" FontSize="12" FontWeight="SemiBold"
-                               Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                    <Border Style="{StaticResource MetricBadge}" Padding="5,1">
-                        <TextBlock Text="v5.6" FontSize="10" Foreground="{ThemeResource TextTertiaryBrush}"/>
-                    </Border>
-                </StackPanel>
-            </Grid>
-
-            <!-- 标题栏右侧操作区（留白 144px 避开系统最小化/最大化/关闭按钮） -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
-                        Margin="0,0,144,0" Spacing="4">
-                <ToggleButton x:Name="PinButton" Style="{StaticResource GhostToggleButton}"
-                              Click="PinButton_Click" ToolTipService.ToolTip="窗口置顶">
-                    <FontIcon Glyph="&#xE718;" FontSize="13"/>
-                </ToggleButton>
-
-                <Button x:Name="ThemeButton" Style="{StaticResource GhostIconButton}"
-                        ToolTipService.ToolTip="切换外观主题">
-                    <FontIcon Glyph="&#xE793;" FontSize="13"/>
-                    <Button.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedRight">
-                            <ToggleMenuFlyoutItem x:Name="ThemeLightItem" Text="浅色" Click="ThemeMenuItem_Click"/>
-                            <ToggleMenuFlyoutItem x:Name="ThemeDarkItem" Text="深色" Click="ThemeMenuItem_Click"/>
-                            <ToggleMenuFlyoutItem x:Name="ThemeSystemItem" Text="跟随系统" Click="ThemeMenuItem_Click"/>
-                        </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
-
-                <Button x:Name="SettingsButton" Style="{StaticResource GhostIconButton}"
-                        Click="SettingsButton_Click" ToolTipService.ToolTip="控制中心 (Ctrl+,)"
-                        AutomationProperties.AutomationId="SettingsButton" AutomationProperties.Name="设置">
-                    <FontIcon Glyph="&#xE713;" FontSize="13"/>
-                </Button>
-            </StackPanel>
-        </Grid>
-
-        <!-- 精炼操作栏：单一强调主 CTA + 克制中性动作 -->
-        <Border Grid.Row="1" Margin="12,0,12,10" Padding="10,8" Style="{StaticResource CardBorder}">
+        <!-- 一体化单行顶栏（合并原双层标题栏+卡片工具栏，释放 56px 垂直内容空间） -->
+        <Border Grid.Row="0" Background="{ThemeResource ChromeBackgroundBrush}"
+                BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- 左侧：主操作（截图识别） + OCR 模式 -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <!-- 左侧：品牌标识 + 1px 细线分隔 + 核心动作组 -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"
+                            Margin="14,0,0,0" Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" Margin="0,0,2,0">
+                        <Image Source="ms-appx:///Assets/app_32.png" Width="17" Height="17" VerticalAlignment="Center"/>
+                        <TextBlock Text="凝光" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <Border Width="1" Height="16" Background="{ThemeResource CardBorderBrush}" VerticalAlignment="Center" Margin="2,0"/>
+
                     <Button x:Name="CaptureButton" Style="{StaticResource PrimaryActionButton}"
                             Click="CaptureButton_Click" ToolTipService.ToolTip="开始选区截图识别">
+                        <Button.Resources>
+                            <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="AccentHoverBrush"/>
+                            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="AccentPressedBrush"/>
+                            <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="TextOnAccentBrush"/>
+                            <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="TextOnAccentBrush"/>
+                        </Button.Resources>
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE722;" FontSize="13"/>
+                            <FontIcon Glyph="&#xE722;" FontSize="12"/>
                             <TextBlock Text="截图识别" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
-                    <ComboBox x:Name="ModeComboBox" MinWidth="148" Style="{StaticResource ToolbarComboBox}"
-                              ToolTipService.ToolTip="选择 OCR 识别模式"/>
-                </StackPanel>
+                    <ComboBox x:Name="ModeComboBox" MinWidth="132" Style="{StaticResource ToolbarComboBox}"
+                              ToolTipService.ToolTip="切换当前引擎支持的识别模式"/>
 
-                <!-- 右侧：翻译 + 朗读 + 语音设置（统一克制风格，告别五颜六色药丸） -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button x:Name="TranslateButton" Style="{StaticResource ToolbarButton}"
+                    <Button x:Name="TranslateButton" Style="{StaticResource GhostTextButton}"
                             Click="TranslateButton_Click" ToolTipService.ToolTip="翻译原文 (Ctrl+Enter)">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE8C1;" FontSize="13" Foreground="{ThemeResource TextSecondaryBrush}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE8C1;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}"/>
                             <TextBlock Text="翻译" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
-                    <Button x:Name="PlaySpeechButton" Style="{StaticResource ToolbarButton}"
+                    <Button x:Name="PlaySpeechButton" Style="{StaticResource GhostTextButton}"
                             Click="PlaySpeechButton_Click" ToolTipService.ToolTip="朗读文本">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="11" Foreground="{ThemeResource TextSecondaryBrush}"/>
                             <TextBlock x:Name="PlayText" Text="朗读" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
-                    <Button x:Name="VoiceOptionsBtn" Style="{StaticResource ToolbarButton}"
+                    <Button x:Name="VoiceOptionsBtn" Style="{StaticResource GhostTextButton}"
                             ToolTipService.ToolTip="语音与音频下载选项">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <FontIcon Glyph="&#xE7F3;" FontSize="13" Foreground="{ThemeResource TextSecondaryBrush}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE7F3;" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}"/>
                             <TextBlock Text="语音" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Button.Flyout>
-                            <Flyout Placement="BottomEdgeAlignedRight">
+                            <Flyout Placement="BottomEdgeAlignedLeft">
                                 <StackPanel Spacing="10" Width="264">
                                     <ComboBox x:Name="SpeechTargetComboBox" SelectedIndex="0" HorizontalAlignment="Stretch"
                                               Header="朗读目标" Style="{StaticResource ToolbarComboBox}">
@@ -154,155 +121,205 @@
                         </Button.Flyout>
                     </Button>
                 </StackPanel>
+
+                <!-- 中间弹性拖拽区：仅此区域绑定 SetTitleBar，确保左右交互按钮 100% 可点 -->
+                <Grid x:Name="AppTitleBar" Grid.Column="1" Background="Transparent" MinWidth="40"/>
+
+                <!-- 右侧系统辅助操作区（留白 142px 避让系统最小化/最大化/关闭按钮） -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                            Margin="0,0,142,0" Spacing="2">
+                    <ToggleButton x:Name="PinButton" Style="{StaticResource GhostToggleButton}"
+                                  Click="PinButton_Click" ToolTipService.ToolTip="窗口置顶">
+                        <FontIcon Glyph="&#xE718;" FontSize="12"/>
+                    </ToggleButton>
+
+                    <Button x:Name="ThemeButton" Style="{StaticResource GhostIconButton}"
+                            ToolTipService.ToolTip="切换外观主题">
+                        <FontIcon Glyph="&#xE793;" FontSize="12"/>
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <ToggleMenuFlyoutItem x:Name="ThemeLightItem" Text="浅色" Click="ThemeMenuItem_Click"/>
+                                <ToggleMenuFlyoutItem x:Name="ThemeDarkItem" Text="深色" Click="ThemeMenuItem_Click"/>
+                                <ToggleMenuFlyoutItem x:Name="ThemeSystemItem" Text="跟随系统" Click="ThemeMenuItem_Click"/>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    <Button x:Name="SettingsButton" Style="{StaticResource GhostIconButton}"
+                            Click="SettingsButton_Click" ToolTipService.ToolTip="控制中心 (Ctrl+,)"
+                            AutomationProperties.AutomationId="SettingsButton" AutomationProperties.Name="设置">
+                        <FontIcon Glyph="&#xE713;" FontSize="12"/>
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
 
-        <!-- 双栏工作台：独立栏头（字数/耗时/方向/字体/复制/清空）+ 内联非阻塞进度条 -->
-        <Grid Grid.Row="2" Margin="12,0,12,12">
+        <!-- 无框通栏双栏工作台：1px 建筑中缝直分，告别多层卡片套盒 -->
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="1"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
             <!-- 左栏：原文 -->
-            <Border Grid.Column="0" Style="{StaticResource CardBorder}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="38"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+            <Grid Grid.Column="0" Background="{ThemeResource WindowBackgroundBrush}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-                    <!-- 左栏头 -->
-                    <Border Grid.Row="0" Background="{ThemeResource PaneHeaderBackgroundBrush}"
-                            BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1"
-                            CornerRadius="8,8,0,0" Padding="12,0,8,0">
+                <!-- 左栏头 -->
+                <Border Grid.Row="0" Background="{ThemeResource PaneHeaderBackgroundBrush}"
+                        BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1"
+                        Padding="18,0,10,0">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Left">
+                            <TextBlock Text="原文" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{x:Bind Vm.OriginalStats, Mode=OneWay}" FontSize="11"
+                                       Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{x:Bind Vm.OcrElapsed, Mode=OneWay}" FontSize="11"
+                                       FontFamily="{StaticResource MonospaceFontFamily}"
+                                       Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <Button x:Name="LeftFontBtn" Style="{StaticResource GhostIconButton}"
+                                    ToolTipService.ToolTip="切换原文字体">
+                                <FontIcon Glyph="&#xE8D2;" FontSize="12"/>
+                                <Button.Flyout><MenuFlyout x:Name="LeftFontFlyout"/></Button.Flyout>
+                            </Button>
+                            <Button x:Name="CopyOriginalBtn" Style="{StaticResource GhostIconButton}"
+                                    Click="CopyOriginalButton_Click" ToolTipService.ToolTip="复制原文">
+                                <FontIcon Glyph="&#xE8C8;" FontSize="12"/>
+                            </Button>
+                            <Button x:Name="ClearOriginalBtn" Style="{StaticResource GhostIconButton}"
+                                    Click="ClearAllButton_Click" ToolTipService.ToolTip="清空内容">
+                                <FontIcon Glyph="&#xE74D;" FontSize="12"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 内联 OCR 进度条与真取消栏 -->
+                <StackPanel Grid.Row="1" Visibility="{x:Bind Vm.IsRecognizing, Mode=OneWay}">
+                    <ProgressBar IsIndeterminate="True" Height="2" Foreground="{ThemeResource InteractiveAccentBrush}"/>
+                    <Border Background="{ThemeResource AccentSubtleBrush}" Padding="18,6"
+                            BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1">
                         <Grid>
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Left">
-                                <TextBlock Text="原文" FontSize="12" FontWeight="SemiBold"
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <ProgressRing IsActive="{x:Bind Vm.IsRecognizing, Mode=OneWay}" Width="14" Height="14"
+                                              Foreground="{ThemeResource InteractiveAccentBrush}"/>
+                                <TextBlock Text="{x:Bind Vm.OcrStatusText, Mode=OneWay}" FontSize="12"
                                            Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{x:Bind Vm.OriginalStats, Mode=OneWay}" FontSize="11"
-                                           Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{x:Bind Vm.OcrElapsed, Mode=OneWay}" FontSize="11"
-                                           FontFamily="{StaticResource MonospaceFontFamily}"
-                                           Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
-
-                            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                <Button x:Name="LeftFontBtn" Style="{StaticResource GhostIconButton}"
-                                        ToolTipService.ToolTip="切换原文字体">
-                                    <FontIcon Glyph="&#xE8D2;" FontSize="12"/>
-                                    <Button.Flyout><MenuFlyout x:Name="LeftFontFlyout"/></Button.Flyout>
-                                </Button>
-                                <Button x:Name="CopyOriginalBtn" Style="{StaticResource GhostIconButton}"
-                                        Click="CopyOriginalButton_Click" ToolTipService.ToolTip="复制原文">
-                                    <FontIcon Glyph="&#xE8C8;" FontSize="12"/>
-                                </Button>
-                                <Button x:Name="ClearOriginalBtn" Style="{StaticResource GhostIconButton}"
-                                        Click="ClearAllButton_Click" ToolTipService.ToolTip="清空内容">
-                                    <FontIcon Glyph="&#xE74D;" FontSize="12"/>
-                                </Button>
-                            </StackPanel>
+                            <Button Content="取消 (ESC)" HorizontalAlignment="Right" Padding="8,2" FontSize="11"
+                                    CornerRadius="4" Background="Transparent" BorderBrush="{ThemeResource SubtleBorderBrush}"
+                                    BorderThickness="1" Click="CancelOcrButton_Click"/>
                         </Grid>
                     </Border>
+                </StackPanel>
 
-                    <!-- 内联 OCR 进度条与真取消栏（替代笨重抢焦点的 LoadingWindow） -->
-                    <StackPanel Grid.Row="1" Visibility="{x:Bind Vm.IsRecognizing, Mode=OneWay}">
-                        <ProgressBar IsIndeterminate="True" Height="2" Foreground="{ThemeResource AccentBrush}"/>
-                        <Border Background="{ThemeResource AccentSubtleBrush}" Padding="12,6"
-                                BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1">
-                            <Grid>
-                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <ProgressRing IsActive="{x:Bind Vm.IsRecognizing, Mode=OneWay}" Width="14" Height="14"
-                                                  Foreground="{ThemeResource AccentBrush}"/>
-                                    <TextBlock Text="{x:Bind Vm.OcrStatusText, Mode=OneWay}" FontSize="12"
-                                               Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <Button Content="取消 (ESC)" HorizontalAlignment="Right" Padding="8,2" FontSize="11"
-                                        CornerRadius="4" Background="Transparent" BorderBrush="{ThemeResource SubtleBorderBrush}"
-                                        BorderThickness="1" Click="CancelOcrButton_Click"/>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
+                <!-- 原文编辑区（宽裕留白 18×14） -->
+                <TextBox Grid.Row="2" x:Name="OriginalTextBox" AcceptsReturn="True" TextWrapping="Wrap"
+                         Text="{x:Bind Vm.OriginalText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         BorderThickness="0" Background="Transparent"
+                         Foreground="{ThemeResource TextPrimaryBrush}" FontSize="14.5" Padding="18,14"
+                         PlaceholderText="按快捷键或点击「截图识别」，也可直接粘贴文本…"/>
+            </Grid>
 
-                    <!-- 原文编辑框 -->
-                    <TextBox Grid.Row="2" x:Name="OriginalTextBox" AcceptsReturn="True" TextWrapping="Wrap"
-                             Text="{x:Bind Vm.OriginalText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             BorderThickness="0" Background="Transparent"
-                             Foreground="{ThemeResource TextPrimaryBrush}" FontSize="14" Padding="14,12"
-                             PlaceholderText="按快捷键或点击「截图识别」，也可直接粘贴文本…"/>
-                </Grid>
-            </Border>
+            <!-- 中缝 1px 建筑细线 -->
+            <Border Grid.Column="1" Background="{ThemeResource CardBorderBrush}"/>
 
             <!-- 右栏：译文 -->
-            <Border Grid.Column="2" Style="{StaticResource CardBorder}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="38"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+            <Grid Grid.Column="2" Background="{ThemeResource WindowBackgroundBrush}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-                    <!-- 右栏头 -->
-                    <Border Grid.Row="0" Background="{ThemeResource PaneHeaderBackgroundBrush}"
-                            BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1"
-                            CornerRadius="8,8,0,0" Padding="12,0,8,0">
-                        <Grid>
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Left">
-                                <TextBlock Text="译文" FontSize="12" FontWeight="SemiBold"
-                                           Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                <Button Padding="5,1" MinHeight="20" CornerRadius="4" BorderThickness="0" Background="Transparent"
-                                        Click="ReverseDirectionButton_Click" ToolTipService.ToolTip="点击反转翻译方向并重译">
-                                    <TextBlock Text="{x:Bind Vm.TranslateDirection, Mode=OneWay}" FontSize="11"
-                                               FontFamily="{StaticResource MonospaceFontFamily}"
-                                               Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center"/>
-                                </Button>
-                                <TextBlock Text="{x:Bind Vm.TranslatedStats, Mode=OneWay}" FontSize="11"
-                                           Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{x:Bind Vm.TranslateElapsed, Mode=OneWay}" FontSize="11"
-                                           FontFamily="{StaticResource MonospaceFontFamily}"
-                                           Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
-                            </StackPanel>
+                <!-- 右栏头 -->
+                <Border Grid.Row="0" Background="{ThemeResource PaneHeaderBackgroundBrush}"
+                        BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1"
+                        Padding="18,0,10,0">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Left">
+                            <TextBlock Text="译文" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                            <Button Style="{StaticResource DirectionPillButton}"
+                                    Visibility="{x:Bind Vm.HasTranslateDirection, Mode=OneWay}"
+                                    Click="ReverseDirectionButton_Click" ToolTipService.ToolTip="点击反转翻译方向并重译">
+                                <TextBlock Text="{x:Bind Vm.TranslateDirection, Mode=OneWay}" FontSize="11"
+                                           FontFamily="{StaticResource MonospaceFontFamily}" VerticalAlignment="Center"/>
+                            </Button>
+                            <TextBlock Text="{x:Bind Vm.TranslatedStats, Mode=OneWay}" FontSize="11"
+                                       Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{x:Bind Vm.TranslateElapsed, Mode=OneWay}" FontSize="11"
+                                       FontFamily="{StaticResource MonospaceFontFamily}"
+                                       Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
 
-                            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                <Button x:Name="RightFontBtn" Style="{StaticResource GhostIconButton}"
-                                        ToolTipService.ToolTip="切换译文字体">
-                                    <FontIcon Glyph="&#xE8D2;" FontSize="12"/>
-                                    <Button.Flyout><MenuFlyout x:Name="RightFontFlyout"/></Button.Flyout>
-                                </Button>
-                                <Button x:Name="CopyTranslatedBtn" Style="{StaticResource GhostIconButton}"
-                                        Click="CopyTranslatedButton_Click" ToolTipService.ToolTip="复制译文 (Ctrl+Shift+C)">
-                                    <FontIcon Glyph="&#xE8C8;" FontSize="12"/>
-                                </Button>
-                                <Button x:Name="SpeakTranslatedBtn" Style="{StaticResource GhostIconButton}"
-                                        Click="SpeakTranslatedButton_Click" ToolTipService.ToolTip="朗读译文">
-                                    <FontIcon Glyph="&#xE767;" FontSize="12"/>
-                                </Button>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <Button x:Name="RightFontBtn" Style="{StaticResource GhostIconButton}"
+                                    ToolTipService.ToolTip="切换译文字体">
+                                <FontIcon Glyph="&#xE8D2;" FontSize="12"/>
+                                <Button.Flyout><MenuFlyout x:Name="RightFontFlyout"/></Button.Flyout>
+                            </Button>
+                            <Button x:Name="CopyTranslatedBtn" Style="{StaticResource GhostIconButton}"
+                                    Click="CopyTranslatedButton_Click" ToolTipService.ToolTip="复制译文 (Ctrl+Shift+C)">
+                                <FontIcon Glyph="&#xE8C8;" FontSize="12"/>
+                            </Button>
+                            <Button x:Name="SpeakTranslatedBtn" Style="{StaticResource GhostIconButton}"
+                                    Click="SpeakTranslatedButton_Click" ToolTipService.ToolTip="朗读译文">
+                                <FontIcon Glyph="&#xE767;" FontSize="12"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
 
-                    <!-- 内联翻译进度条（不覆盖译文区内容） -->
-                    <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="2"
-                                 Foreground="{ThemeResource AccentBrush}"
-                                 Visibility="{x:Bind Vm.IsTranslating, Mode=OneWay}"/>
+                <!-- 内联翻译进度条 -->
+                <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="2"
+                             Foreground="{ThemeResource InteractiveAccentBrush}"
+                             Visibility="{x:Bind Vm.IsTranslating, Mode=OneWay}"/>
 
-                    <!-- 译文编辑框 -->
-                    <TextBox Grid.Row="2" x:Name="TranslatedTextBox" AcceptsReturn="True" TextWrapping="Wrap"
-                             Text="{x:Bind Vm.TranslatedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             BorderThickness="0" Background="Transparent"
-                             Foreground="{ThemeResource TextPrimaryBrush}" FontSize="14" Padding="14,12"
-                             PlaceholderText="翻译结果将显示在这里 (Ctrl+Enter 手动翻译)…"/>
-                </Grid>
-            </Border>
+                <!-- 译文编辑区 -->
+                <TextBox Grid.Row="2" x:Name="TranslatedTextBox" AcceptsReturn="True" TextWrapping="Wrap"
+                         Text="{x:Bind Vm.TranslatedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         BorderThickness="0" Background="Transparent"
+                         Foreground="{ThemeResource TextPrimaryBrush}" FontSize="14.5" Padding="18,14"
+                         PlaceholderText="翻译结果将显示在这里 (Ctrl+Enter 手动翻译)…"/>
+            </Grid>
         </Grid>
 
-        <!-- 状态提示横幅（非侵入，自动消失，不覆盖译文） -->
-        <InfoBar x:Name="StatusInfoBar" Grid.Row="3" Margin="12,0,12,10"
+        <!-- 非侵入状态横幅 -->
+        <InfoBar x:Name="StatusInfoBar" Grid.Row="2" Margin="14,6,14,6"
                  IsOpen="False" IsClosable="True" CornerRadius="6"/>
 
-        <!-- 焦点池：OCR 完成后接收键盘焦点（默认不显示光标、不会误输入） -->
+        <!-- 静默 28px 底部状态栏：一眼看清当前启用的 OCR 模型与翻译引擎，点击直达设置 -->
+        <Border Grid.Row="3" Background="{ThemeResource ChromeBackgroundBrush}"
+                BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,1,0,0"
+                Padding="14,0">
+            <Grid>
+                <Button HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Background="Transparent" BorderThickness="0" Padding="4,2" CornerRadius="4"
+                        Click="SettingsButton_Click" ToolTipService.ToolTip="点击切换 OCR 模型或翻译引擎">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Ellipse Width="6" Height="6" Fill="{ThemeResource SuccessBrush}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="EngineStatusText" Text="离线 v4+v5 融合 · 谷歌翻译" FontSize="11"
+                                   Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <TextBlock x:Name="FooterShortcutText" HorizontalAlignment="Right" VerticalAlignment="Center"
+                           Text="Shift+S 截图  ·  Ctrl+Enter 翻译  ·  Ctrl+, 设置" FontSize="11"
+                           Foreground="{ThemeResource TextTertiaryBrush}"/>
+            </Grid>
+        </Border>
+
+        <!-- 焦点池 -->
         <ContentControl x:Name="FocusSink" Grid.Row="0" IsTabStop="True"
                         Width="0" Height="0" Opacity="0" IsHitTestVisible="False"/>
     </Grid>

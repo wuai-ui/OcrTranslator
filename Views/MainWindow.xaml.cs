@@ -157,8 +157,10 @@ namespace OcrTranslator.Views
             ReloadSettingsFromLocal();
             RestoreComboBoxState();
 
-            // 自定义标题栏：仅左侧 AppTitleBar 作为拖拽区，系统 caption 颜色随主题自动联动
+            // 自定义标题栏：中间 AppTitleBar 弹性区作为拖拽区，并启用 Tall (48px) 系统按钮对齐单行顶栏
             ExtendsContentIntoTitleBar = true;
+            if (AppWindowTitleBar.IsCustomizationSupported())
+                this.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
             SetTitleBar(AppTitleBar);
             UpdateCaptionColors();
 
@@ -244,6 +246,8 @@ namespace OcrTranslator.Views
             string ocrHotkey = _settings.OcrHotkey;
             if (CaptureButton != null)
                 ToolTipService.SetToolTip(CaptureButton, $"开始选区截图识别 ({ocrHotkey})");
+            if (FooterShortcutText != null)
+                FooterShortcutText.Text = $"{ocrHotkey} 截图  ·  Ctrl+Enter 翻译  ·  Ctrl+, 设置";
             if (_hotkeyManager.RegisterHotkey(ocrHotkey, "OCR"))
                 Logger.Info("MainWindow", $"注册 OCR 热键: {ocrHotkey}");
             else
@@ -635,6 +639,27 @@ namespace OcrTranslator.Views
             _tokenProvider.UpdateCredentials(
                 _settings.OcrApiKey, _settings.OcrSecretKey,
                 _settings.VoiceApiKey, _settings.VoiceSecretKey);
+
+            UpdateEngineStatusFooter();
+        }
+
+        private void UpdateEngineStatusFooter()
+        {
+            if (EngineStatusText == null) return;
+            string ocrDesc = _settings.OcrProvider switch
+            {
+                "rapid" => $"本地离线 ({OfflineModelManager.GetDisplayName(_settings.OfflineOcrTier)})",
+                "baidu" => "百度云端 OCR",
+                "windows" => "Windows 系统离线",
+                _ => $"智能路由 ({OfflineModelManager.GetDisplayName(_settings.OfflineOcrTier)} + 百度)",
+            };
+            string transDesc = _settings.TranslateProvider switch
+            {
+                "baidu" => "百度翻译",
+                "openai" => $"OpenAI 兼容 ({(string.IsNullOrWhiteSpace(_settings.OpenAiModel) ? "未填模型" : _settings.OpenAiModel)})",
+                _ => "谷歌免费翻译",
+            };
+            EngineStatusText.Text = $"{ocrDesc}  ·  {transDesc}";
         }
 
         private void SelectModeByApiPathOrDefault(string? preferredApiPath, string? defaultDisplayName)

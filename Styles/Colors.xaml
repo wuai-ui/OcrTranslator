@@ -3,73 +3,85 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-        极简纯色分层主题 Token（去毛玻璃 · Anti-Glassmorphism）
-        设计原则：纯净不透明底面 + 精细 1px 分割线 + 清晰文字层级 + 单一克制主强调色。
+        Swiss Studio 极简设计语言 Token（无毛玻璃 · 无套盒卡片 · 建筑级 1px 细线）
+        设计原则：统一通栏画布 + 克制墨黑/瓷白高对比主操作 + 单一交互强调色 + 清晰文字层级。
     -->
 
     <ResourceDictionary.ThemeDictionaries>
 
-        <!-- ════════════ 浅色主题（极简纯净中性灰白） ════════════ -->
+        <!-- ════════════ 浅色主题（Studio Paper & Ink） ════════════ -->
         <ResourceDictionary x:Key="Light">
-            <!-- 表面层级 -->
-            <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FFF4F5F7"/>
+            <!-- 表面与分割线 -->
+            <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="ChromeBackgroundBrush" Color="#FFF7F7F8"/>
             <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFFFF"/>
-            <SolidColorBrush x:Key="PaneHeaderBackgroundBrush" Color="#FFFAFBFD"/>
-            <SolidColorBrush x:Key="CardBorderBrush" Color="#FFE3E6EC"/>
-            <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#FFFFFFFF"/>
-            <SolidColorBrush x:Key="SubtleControlBrush" Color="#FFF2F4F7"/>
-            <SolidColorBrush x:Key="SubtleHoverBrush" Color="#FFE6E9EF"/>
-            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FFD5D9E2"/>
-            <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#FFEEF0F4"/>
+            <SolidColorBrush x:Key="PaneHeaderBackgroundBrush" Color="#FFFAFAFB"/>
+            <SolidColorBrush x:Key="CardBorderBrush" Color="#FFEAEAEF"/>
+            <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#FFF7F7F8"/>
+            <SolidColorBrush x:Key="SubtleControlBrush" Color="#FFF0F0F3"/>
+            <SolidColorBrush x:Key="SubtleHoverBrush" Color="#FFE6E6EC"/>
+            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FFE0E0E7"/>
+            <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#FFF0F0F4"/>
 
             <!-- 文本层级 -->
-            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FF111827"/>
-            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FF4B5563"/>
-            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF8B95A5"/>
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FF141417"/>
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FF5C5C66"/>
+            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF9898A6"/>
             <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFFFF"/>
 
-            <!-- 单一主强调色（克制深青蓝，仅用于核心 CTA 与活跃状态） -->
-            <SolidColorBrush x:Key="AccentBrush" Color="#FF2563EB"/>
-            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF1D4ED8"/>
-            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FFEFF4FF"/>
-            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FFBFDBFE"/>
+            <!-- 主 CTA（建筑墨黑，告别泛滥的通用蓝） -->
+            <SolidColorBrush x:Key="AccentBrush" Color="#FF18181B"/>
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF2E2E35"/>
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF09090B"/>
+            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FFF4F4F6"/>
+            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FFDCDCE3"/>
 
-            <!-- 克制语义状态色（仅用于极小指示器/警告/取消） -->
-            <SolidColorBrush x:Key="SuccessBrush" Color="#FF15803D"/>
-            <SolidColorBrush x:Key="WarningBrush" Color="#FFC2410C"/>
+            <!-- 交互状态色（仅用于可点击方向徽章与活跃进度指示） -->
+            <SolidColorBrush x:Key="InteractiveAccentBrush" Color="#FF0F62FE"/>
+            <SolidColorBrush x:Key="InteractiveAccentSubtleBrush" Color="#FFEEF4FF"/>
+
+            <!-- 克制语义状态色 -->
+            <SolidColorBrush x:Key="SuccessBrush" Color="#FF16A34A"/>
+            <SolidColorBrush x:Key="WarningBrush" Color="#FFD97706"/>
             <SolidColorBrush x:Key="DangerBrush" Color="#FFDC2626"/>
             <SolidColorBrush x:Key="DangerSubtleBrush" Color="#FFFEF2F2"/>
-            <SolidColorBrush x:Key="InfoBrush" Color="#FF2563EB"/>
+            <SolidColorBrush x:Key="InfoBrush" Color="#FF0F62FE"/>
         </ResourceDictionary>
 
-        <!-- ════════════ 深色主题（极简炭黑分层，参考 Linear/Raycast） ════════════ -->
+        <!-- ════════════ 深色主题（Obsidian Studio） ════════════ -->
         <ResourceDictionary x:Key="Dark">
-            <!-- 表面层级 -->
-            <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FF111317"/>
-            <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FF181B20"/>
-            <SolidColorBrush x:Key="PaneHeaderBackgroundBrush" Color="#FF1D2127"/>
-            <SolidColorBrush x:Key="CardBorderBrush" Color="#FF282D36"/>
-            <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#FF181B20"/>
-            <SolidColorBrush x:Key="SubtleControlBrush" Color="#FF21252C"/>
-            <SolidColorBrush x:Key="SubtleHoverBrush" Color="#FF2A303A"/>
-            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FF323844"/>
-            <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#FF242933"/>
+            <!-- 表面与分割线 -->
+            <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FF111113"/>
+            <SolidColorBrush x:Key="ChromeBackgroundBrush" Color="#FF17171A"/>
+            <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FF111113"/>
+            <SolidColorBrush x:Key="PaneHeaderBackgroundBrush" Color="#FF151518"/>
+            <SolidColorBrush x:Key="CardBorderBrush" Color="#FF25252A"/>
+            <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#FF17171A"/>
+            <SolidColorBrush x:Key="SubtleControlBrush" Color="#FF1F1F24"/>
+            <SolidColorBrush x:Key="SubtleHoverBrush" Color="#FF292930"/>
+            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FF2E2E36"/>
+            <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#FF202026"/>
 
             <!-- 文本层级 -->
-            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF3F4F6"/>
-            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFA1A9B8"/>
-            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF6D7687"/>
-            <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF2F2F5"/>
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFA1A1AA"/>
+            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF686873"/>
+            <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FF111113"/>
 
-            <!-- 单一主强调色 -->
-            <SolidColorBrush x:Key="AccentBrush" Color="#FF3B82F6"/>
-            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF2563EB"/>
-            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FF17253B"/>
-            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FF1E3A5F"/>
+            <!-- 主 CTA（瓷白高对比，参考 Linear / Raycast） -->
+            <SolidColorBrush x:Key="AccentBrush" Color="#FFF4F4F5"/>
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="#FFD4D4D8"/>
+            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FF1C1C21"/>
+            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FF303038"/>
+
+            <!-- 交互状态色 -->
+            <SolidColorBrush x:Key="InteractiveAccentBrush" Color="#FF60A5FA"/>
+            <SolidColorBrush x:Key="InteractiveAccentSubtleBrush" Color="#FF17253B"/>
 
             <!-- 克制语义状态色 -->
             <SolidColorBrush x:Key="SuccessBrush" Color="#FF4ADE80"/>
-            <SolidColorBrush x:Key="WarningBrush" Color="#FFFB923C"/>
+            <SolidColorBrush x:Key="WarningBrush" Color="#FFFBBF24"/>
             <SolidColorBrush x:Key="DangerBrush" Color="#FFF87171"/>
             <SolidColorBrush x:Key="DangerSubtleBrush" Color="#FF2D1B1E"/>
             <SolidColorBrush x:Key="InfoBrush" Color="#FF60A5FA"/>

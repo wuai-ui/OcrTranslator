@@ -59,7 +59,11 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial string TranslateElapsed { get; set; }
 
     /// <summary>翻译方向徽章（如 "EN → ZH"）。</summary>
-    [ObservableProperty] public partial string TranslateDirection { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTranslateDirection))]
+    public partial string TranslateDirection { get; set; }
+
+    public bool HasTranslateDirection => !string.IsNullOrEmpty(TranslateDirection);
 
     /// <summary>原文字数统计。</summary>
     [ObservableProperty] public partial string OriginalStats { get; set; }
