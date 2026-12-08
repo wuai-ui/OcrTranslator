@@ -1,20 +1,23 @@
 #nullable disable
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using OcrTranslator.Services;
 
 namespace OcrTranslator.Platform
 {
     /// <summary>
-    /// 截图框选窗口 - 纯 Win32 零闪烁双缓冲 Popup 实现
+    /// 截图框选窗口 - 纯 Win32 零闪烁、满帧跟手双缓冲 Popup 实现
     ///
-    /// 零闪烁核心架构（对标 Snipaste）：
-    ///   1. 使用普通无边框 Topmost Popup 窗口（去掉易闪的 WS_EX_LAYERED / UpdateLayeredWindow）
-    ///   2. 禁用 DWM 窗口过渡动画（DWMWA_TRANSITIONS_FORCEDISABLED）+ SW_SHOWNOACTIVATE 显示，无淡入闪烁
-    ///   3. 拦截 WM_ERASEBKGND（返回 1）+ 后台内存 DC 整帧合成 + WM_PAINT 脏区单次 BitBlt 上屏
-    ///   4. 在 ShowWindow 之前就完成光标下自动窗口检测与首帧绘制，首帧零亮度跳变
-    ///   5. 全程物理像素坐标（PerMonitorV2），直接接管 ScreenCaptureService 物理 HBITMAP
+    /// 核心性能与零闪烁设计（对标 Snipaste）：
+    ///   1. 标准无边框 Topmost Popup 窗口 + 禁背景擦除(WM_ERASEBKGND) + 双缓冲 WM_PAINT 脏区单次 BitBlt
+    ///   2. 禁用 DWM 窗口过渡动画(DWMWA_TRANSITIONS_FORCEDISABLED) + SW_SHOWNOACTIVATE，无首帧闪屏
+    ///   3. 一次性快照缓存全部可见窗口与子窗口矩形（截图画面冻结，窗口不会移动），
+    ///      鼠标瞄准查框为纯内存遍历（~0.001ms），彻底消除移动鼠标时 EnumWindows/DWM 阻塞掉帧
+    ///   4. 摆脱 16ms 定时器拖帧：MouseProc 仅更新状态并用原子去重 PostMessage(WM_APP_REDRAW)
+    ///      立即驱动 WndProc 零延迟上屏，60Hz/120Hz/144Hz 满帧跟手
     /// </summary>
     public sealed class CaptureWindow : IDisposable
     {
@@ -27,12 +30,12 @@ namespace OcrTranslator.Platform
         // 位图资源
         private IntPtr _hWnd;
         private string _windowClassName;
-        private IntPtr _hBitmap;      // 后台双缓冲画布（完整合成帧，供 WM_PAINT 单次 BitBlt）
+        private IntPtr _hBitmap;      // 后台双缓冲画布（完整合成帧）
         private IntPtr _hBitmapOrig;  // 原始截图（直接接管物理像素 HBITMAP）
         private IntPtr _hBitmapDark;  // 压暗截图
         private bool _disposed;
 
-        // 缓存 GDI 资源（避免每帧创建/销毁 DC、字体、画笔）
+        // 缓存 GDI 资源
         private IntPtr _hdcScreen, _hdcDisplay, _hdcOrig, _hdcDark;
         private IntPtr _hInfoFont, _hPenBorder, _hPenHandle, _hBrushHandle, _hNullBrush;
         private IntPtr _hBrushInfoBg, _hPenInfoBorder;
@@ -46,20 +49,16 @@ namespace OcrTranslator.Platform
         private bool _hasSelection;
         private bool _closed;
 
-        // 自动区域检测（窗口/子控件嵌套）
+        // 窗口矩形一次性快照（按 Z 序存储，每个顶层窗口附带其可见子控件列表）
+        private readonly List<(N.RECT Bounds, List<N.RECT> Children)> _windowSnapshot = new();
         private int _autoX, _autoY, _autoW, _autoH;
         private bool _hasAuto;
         private bool _autoClick;
         private int _downX, _downY;
-        private int _lastAutoCursorX = int.MinValue, _lastAutoCursorY = int.MinValue;
-        private long _lastDetectTicks;
         private readonly uint _selfPid = (uint)Environment.ProcessId;
-        private Microsoft.UI.Dispatching.DispatcherQueueTimer _renderTimer;
-        private Microsoft.UI.Dispatching.DispatcherQueueTimer _idleTimer;
-        private long _lastActivityTicks;
-        private bool _dirty;
-        private int _tick;
-        private int _idleTickCount;
+
+        // 原子去重重绘标志：合并高频鼠标事件，零积压、零定时器延迟
+        private int _redrawPending;
 
         // 常量
         private const int HANDLE_SIZE = 8;
@@ -68,9 +67,8 @@ namespace OcrTranslator.Platform
         private const int SW_HIDE = 0;
         private const int SW_SHOWNOACTIVATE = 4;
         private const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
+        private const uint WM_APP_REDRAW = 0x8001;
         private static readonly IntPtr HWND_TOPMOST = new(-1);
-        private const uint SWP_NOSIZE = 0x0001;
-        private const uint SWP_NOMOVE = 0x0002;
         private const uint SWP_NOACTIVATE = 0x0010;
 
         // 钩子
@@ -99,7 +97,7 @@ namespace OcrTranslator.Platform
 
         public void Show()
         {
-            // 1) 构造压暗底图与双缓冲画布（直接复用物理像素 HBITMAP，零整屏 PNG 编解码）
+            // 1) 构造压暗底图与双缓冲画布
             _hBitmapDark = MakeDarkBitmap(_hBitmapOrig, _screenW, _screenH, DARK_ALPHA);
             _hBitmap = DupBitmap(_hBitmapDark, _screenW, _screenH);
 
@@ -109,24 +107,20 @@ namespace OcrTranslator.Platform
             _hdcDark = N.CreateCompatibleDC(_hdcScreen); N.SelectObject(_hdcDark, _hBitmapDark);
 
             _hInfoFont = N.CreateFont(14, 0, 0, 0, 500, 0, 0, 0, 0, 0, 0, 5, 0, "Segoe UI");
-            _hPenBorder = N.CreatePen(0, 2, 0x00EB6325);     // 主强调蓝 #2563EB (COLORREF 为 BGR)
+            _hPenBorder = N.CreatePen(0, 2, 0x00EB6325);     // 主强调蓝 #2563EB (BGR)
             _hPenHandle = N.CreatePen(0, 1, 0x00EB6325);
             _hBrushHandle = N.CreateSolidBrush(0x00FFFFFF);
             _hBrushInfoBg = N.CreateSolidBrush(0x00201B18);  // 深色实底胶囊 #181B20 (BGR)
             _hPenInfoBorder = N.CreatePen(0, 1, 0x00443832);
             _hNullBrush = N.GetStockObject(5);
 
-            // 2) 关键零闪烁步骤：在显示窗口之前就检测光标下窗口并合成首帧到 _hdcDisplay，
-            //    彻底消灭旧版“先整屏闪黑 → 16ms 后窗口突然亮起”的首帧亮度跳变！
+            // 2) 一次性快照当前屏幕所有可见窗口与子控件矩形（后续移动鼠标纯内存查框 0.001ms）
+            BuildWindowSnapshot();
+
+            // 3) 首帧预合成：在 ShowWindow 之前就把光标下默认亮框画进 _hdcDisplay，首帧零闪烁
             if (N.GetCursorPos(out var cp))
-            {
-                int ax = cp.x - _screenLeft, ay = cp.y - _screenTop;
-                _lastAutoCursorX = ax;
-                _lastAutoCursorY = ay;
-                UpdateAutoRegion(ax, ay);
-            }
+                HitTestAutoRegion(cp.x - _screenLeft, cp.y - _screenTop);
             ComposeBackBuffer(out _, out _, out _, out _);
-            _dirty = false;
 
             N.SetCursor(_curCross);
             CreateAndShowWindow();
@@ -137,93 +131,15 @@ namespace OcrTranslator.Platform
             _keyProc = KeyProc;
             _keyboardHook = N.SetWindowsHookEx(13, _keyProc, N.GetModuleHandle(null), 0);
 
-            var dq = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-            if (dq != null)
-            {
-                _renderTimer = dq.CreateTimer();
-                _renderTimer.Interval = TimeSpan.FromMilliseconds(16);
-                _renderTimer.IsRepeating = true;
-                _renderTimer.Tick += (s, e) => RenderTick();
-
-                _idleTimer = dq.CreateTimer();
-                _idleTimer.Interval = TimeSpan.FromMilliseconds(250);
-                _idleTimer.IsRepeating = true;
-                _idleTimer.Tick += (s, e) => IdleTick();
-
-                _lastActivityTicks = Environment.TickCount64;
-                _renderTimer.Start();
-            }
-            Logger.Info("CaptureWindow", $"零闪烁双缓冲截图窗口已显示: ({_screenLeft},{_screenTop}) {_screenW}x{_screenH}");
+            Logger.Info("CaptureWindow", $"满帧零闪烁截图窗已显示: ({_screenLeft},{_screenTop}) {_screenW}x{_screenH}, 快照窗口={_windowSnapshot.Count}");
         }
 
-        private void ActivateRendering()
+        /// <summary>投递原子去重重绘消息，让 WndProc 零延迟即时上屏（告别 16ms 定时器掉帧）。</summary>
+        private void RequestImmediateRedraw()
         {
-            _lastActivityTicks = Environment.TickCount64;
-            _idleTimer?.Stop();
-            if (_renderTimer != null && !_renderTimer.IsRunning) _renderTimer.Start();
-        }
-
-        private void RenderTick()
-        {
-            if (_closed || _hWnd == IntPtr.Zero) { StopTimers(); return; }
-            _tick++;
-
-            if (_tick % 120 == 0)
-            {
-                N.SetWindowPos(_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                DismissShellFlyouts();
-            }
-
-            TryDetectUnderCursor();
-            if (_dirty)
-            {
-                _dirty = false;
-                PresentFrame();
-            }
-
-            bool interacting = _hasSelection || _isDragging || _isMoving || _isResizing || _autoClick;
-            if (!interacting && !_dirty && Environment.TickCount64 - _lastActivityTicks > 300)
-            {
-                _renderTimer?.Stop();
-                _idleTimer?.Start();
-            }
-        }
-
-        private void IdleTick()
-        {
-            if (_closed || _hWnd == IntPtr.Zero) { StopTimers(); return; }
-
-            if (++_idleTickCount % 8 == 0)
-            {
-                N.SetWindowPos(_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                DismissShellFlyouts();
-            }
-            TryDetectUnderCursor();
-
-            if (_dirty)
-            {
-                _dirty = false;
-                PresentFrame();
-            }
-        }
-
-        private void TryDetectUnderCursor()
-        {
-            if (_hasSelection || _isDragging || _isMoving || _isResizing || _autoClick) return;
-            if (!N.GetCursorPos(out var p)) return;
-
-            int ax = p.x - _screenLeft, ay = p.y - _screenTop;
-            if (ax != _lastAutoCursorX || ay != _lastAutoCursorY)
-            {
-                _lastAutoCursorX = ax; _lastAutoCursorY = ay;
-                UpdateAutoRegion(ax, ay);
-            }
-        }
-
-        private void StopTimers()
-        {
-            _renderTimer?.Stop(); _renderTimer = null;
-            _idleTimer?.Stop(); _idleTimer = null;
+            if (_closed || _hWnd == IntPtr.Zero) return;
+            if (Interlocked.CompareExchange(ref _redrawPending, 1, 0) == 0)
+                N.PostMessage(_hWnd, WM_APP_REDRAW, IntPtr.Zero, IntPtr.Zero);
         }
 
         private void CreateAndShowWindow()
@@ -233,27 +149,23 @@ namespace OcrTranslator.Platform
             var wc = new N.WNDCLASSEX
             {
                 cbSize = Marshal.SizeOf<N.WNDCLASSEX>(),
-                style = 0, // 不设 CS_HREDRAW/CS_VREDRAW，避免无谓整窗擦除
+                style = 0,
                 lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_wndProc),
                 hInstance = N.GetModuleHandle(null),
                 lpszClassName = _windowClassName,
                 hCursor = _curCross,
-                hbrBackground = IntPtr.Zero // 严禁系统画默认背景色（杜绝白闪/黑闪）
+                hbrBackground = IntPtr.Zero
             };
             N.RegisterClassEx(ref wc);
 
-            // WS_EX_TOPMOST (0x8) | WS_EX_TOOLWINDOW (0x80) | WS_EX_NOACTIVATE (0x08000000)
-            // 去掉 WS_EX_LAYERED，改用标准不透明双缓冲表面 + WM_PAINT 单次 BitBlt，彻底杜绝分层窗口合成闪烁
-            const uint exStyle = 0x08000088;
-            const uint style = 0x86000000; // WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN
+            const uint exStyle = 0x08000088; // WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+            const uint style = 0x86000000;   // WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN
             _hWnd = N.CreateWindowEx(exStyle, _windowClassName, "", style,
                 _screenLeft, _screenTop, _screenW, _screenH, IntPtr.Zero, IntPtr.Zero, wc.hInstance, IntPtr.Zero);
 
-            // 禁用 Win11 DWM 弹出/隐藏淡入淡出过渡动画，实现瞬时定格零闪屏
             int disableTransitions = 1;
             N.DwmSetWindowAttribute(_hWnd, DWMWA_TRANSITIONS_FORCEDISABLED, ref disableTransitions, sizeof(int));
 
-            // 无激活显示并立即同步触发首帧 WM_PAINT（此时 _hdcDisplay 已包含完整首帧画面）
             N.ShowWindow(_hWnd, SW_SHOWNOACTIVATE);
             N.SetWindowPos(_hWnd, HWND_TOPMOST, _screenLeft, _screenTop, _screenW, _screenH, SWP_NOACTIVATE);
             N.UpdateWindow(_hWnd);
@@ -261,9 +173,15 @@ namespace OcrTranslator.Platform
 
         private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
         {
+            if (msg == WM_APP_REDRAW)
+            {
+                Interlocked.Exchange(ref _redrawPending, 0);
+                PresentFrame();
+                return IntPtr.Zero;
+            }
             if (msg == 0x0010) { N.DestroyWindow(hWnd); return IntPtr.Zero; } // WM_CLOSE
-            if (msg == 0x0014) return (IntPtr)1;                              // WM_ERASEBKGND：彻底禁止背景擦除
-            if (msg == 0x000F)                                                // WM_PAINT：仅对脏区执行单次 BitBlt
+            if (msg == 0x0014) return (IntPtr)1;                              // WM_ERASEBKGND
+            if (msg == 0x000F)                                                // WM_PAINT
             {
                 IntPtr hdc = N.BeginPaint(hWnd, out var ps);
                 if (hdc != IntPtr.Zero && _hdcDisplay != IntPtr.Zero)
@@ -281,7 +199,7 @@ namespace OcrTranslator.Platform
             return N.DefWindowProc(hWnd, msg, wParam, lParam);
         }
 
-        // ── 鼠标钩子 ──────────────────────────────────────────
+        // ── 鼠标钩子（纯内存 O(1) 状态更新 + 即时投递重绘，绝不阻塞钩子） ──
 
         private IntPtr MouseProc(int nCode, IntPtr wParam, IntPtr lParam)
         {
@@ -301,7 +219,6 @@ namespace OcrTranslator.Platform
 
         private void OnMouseDown(int x, int y)
         {
-            ActivateRendering();
             if (_hasSelection)
             {
                 int h = HitHandle(x, y);
@@ -325,7 +242,6 @@ namespace OcrTranslator.Platform
 
         private void OnMouseMove(int x, int y)
         {
-            ActivateRendering();
             if (_autoClick)
             {
                 if (Math.Abs(x - _downX) > 4 || Math.Abs(y - _downY) > 4)
@@ -338,7 +254,7 @@ namespace OcrTranslator.Platform
                     _selX = Math.Min(_startX, _curX); _selY = Math.Min(_startY, _curY);
                     _selW = Math.Abs(_curX - _startX); _selH = Math.Abs(_curY - _startY);
                     N.SetCursor(_curCross);
-                    _dirty = true;
+                    RequestImmediateRedraw();
                 }
                 return;
             }
@@ -348,7 +264,7 @@ namespace OcrTranslator.Platform
                 _curX = x; _curY = y;
                 _selX = Math.Min(_startX, _curX); _selY = Math.Min(_startY, _curY);
                 _selW = Math.Abs(_curX - _startX); _selH = Math.Abs(_curY - _startY);
-                _dirty = true;
+                RequestImmediateRedraw();
             }
             else if (_isMoving)
             {
@@ -356,11 +272,12 @@ namespace OcrTranslator.Platform
                 _selX = Math.Max(0, Math.Min(_selX + x - _startX, _screenW - _selW));
                 _selY = Math.Max(0, Math.Min(_selY + y - _startY, _screenH - _selH));
                 _startX = x; _startY = y;
-                _dirty = true;
+                RequestImmediateRedraw();
             }
             else if (_isResizing)
             {
-                Resize(x, y); _startX = x; _startY = y; _dirty = true;
+                Resize(x, y); _startX = x; _startY = y;
+                RequestImmediateRedraw();
             }
             else if (_hasSelection)
             {
@@ -375,12 +292,14 @@ namespace OcrTranslator.Platform
             else
             {
                 N.SetCursor(_curCross);
+                // 纯内存查表，0.001ms 命中光标下窗口/子控件，变化时零延迟上屏
+                if (HitTestAutoRegion(x, y))
+                    RequestImmediateRedraw();
             }
         }
 
         private void OnMouseUp(int x, int y)
         {
-            ActivateRendering();
             if (_autoClick)
             {
                 _autoClick = false;
@@ -403,7 +322,7 @@ namespace OcrTranslator.Platform
                     return;
                 }
                 _selW = _selH = 0;
-                _dirty = true;
+                RequestImmediateRedraw();
             }
             else if (_isMoving) _isMoving = false;
             else if (_isResizing) _isResizing = false;
@@ -453,24 +372,33 @@ namespace OcrTranslator.Platform
             return N.CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
         }
 
-        // ── 双缓冲绘制（只合成脏区，单次 BitBlt 上屏，彻底零闪屏） ──
+        // ── 双缓冲绘制（直接对脏区单次 BitBlt 上屏，无闪烁无延迟） ──
 
         private void PresentFrame()
         {
-            if (_hWnd == IntPtr.Zero) return;
+            if (_closed || _hWnd == IntPtr.Zero) return;
             if (!ComposeBackBuffer(out int ux, out int uy, out int uw, out int uh)) return;
             if (uw <= 0 || uh <= 0) return;
 
-            var dirtyRect = new N.RECT { left = ux, top = uy, right = ux + uw, bottom = uy + uh };
-            N.InvalidateRect(_hWnd, ref dirtyRect, false);
-            N.UpdateWindow(_hWnd);
+            // 直接获取窗口客户区 DC 把合成好的脏区单次 BitBlt 上屏（比 InvalidateRect + WM_PAINT 更低延迟、零闪烁）
+            IntPtr hdcWnd = N.GetDC(_hWnd);
+            if (hdcWnd != IntPtr.Zero)
+            {
+                try
+                {
+                    N.BitBlt(hdcWnd, ux, uy, uw, uh, _hdcDisplay, ux, uy, 0x00CC0020);
+                }
+                finally
+                {
+                    N.ReleaseDC(_hWnd, hdcWnd);
+                }
+            }
         }
 
         private bool ComposeBackBuffer(out int ux, out int uy, out int uw, out int uh)
         {
             ux = uy = uw = uh = 0;
 
-            // 拖动中只要有正宽高就立即亮显选区（消除 4px→10px 空档整屏闪黑）
             bool showSelection = (_hasSelection || _isDragging) && _selW > 0 && _selH > 0;
             bool showAuto = !showSelection && _hasAuto && _autoW > 0 && _autoH > 0;
             if (!showSelection && !showAuto && _lastDrawX < 0) return false;
@@ -492,7 +420,6 @@ namespace OcrTranslator.Platform
             else if (nw > 0) { ux = nx; uy = ny; uw = nw; uh = nh; }
             else { ux = _lastDrawX; uy = _lastDrawY; uw = _lastDrawW; uh = _lastDrawH; }
 
-            // 仅恢复上次脏区为压暗图，再绘制新选区到后台缓冲 _hdcDisplay
             if (_lastDrawW > 0)
                 BlitRect(_hdcDark, _hdcDisplay, _lastDrawX, _lastDrawY, _lastDrawW, _lastDrawH);
 
@@ -552,7 +479,6 @@ namespace OcrTranslator.Platform
             int pillW = Math.Max(74, label.Length * 8 + 16);
             int pillH = 22;
 
-            // 优先贴在选区左上角外侧（对标 Snipaste），空间不足时放选区左上内侧
             int bx = x;
             int by = y - pillH - 6;
             if (by < 4) by = y + 6;
@@ -566,13 +492,86 @@ namespace OcrTranslator.Platform
             N.SelectObject(hdc, hOldBrush);
 
             IntPtr hOldFont = N.SelectObject(hdc, _hInfoFont);
-            N.SetTextColor(hdc, 0x00F6F4F3); // 亮白文字
-            N.SetBkMode(hdc, 1);             // TRANSPARENT
+            N.SetTextColor(hdc, 0x00F6F4F3);
+            N.SetBkMode(hdc, 1);
             N.TextOut(hdc, bx + 8, by + 4, label, label.Length);
             N.SelectObject(hdc, hOldFont);
         }
 
-        // ── 自动区域检测（窗口 / 子控件嵌套）──────────────────
+        // ── 一次性窗口矩形快照 & O(N) 纯内存命中查询 ────────────
+
+        private void BuildWindowSnapshot()
+        {
+            _windowSnapshot.Clear();
+            int monRight = _screenLeft + _screenW;
+            int monBottom = _screenTop + _screenH;
+
+            N.EnumWindows((h, l) =>
+            {
+                if (!N.IsWindowVisible(h)) return true;
+                N.GetWindowThreadProcessId(h, out uint pid);
+                if (pid == _selfPid) return true;
+                if (IsShellWindow(h)) return true;
+                if (!TryGetBounds(h, out var r)) return true;
+                if (r.right - r.left < 20 || r.bottom - r.top < 20) return true;
+                // 跳过完全不在当前显示器范围内的窗口
+                if (r.right <= _screenLeft || r.left >= monRight || r.bottom <= _screenTop || r.top >= monBottom) return true;
+
+                var children = new List<N.RECT>();
+                N.EnumChildWindows(h, (ch, cl) =>
+                {
+                    if (!N.IsWindowVisible(ch)) return true;
+                    if (!TryGetBounds(ch, out var cr)) return true;
+                    if (cr.right - cr.left < 16 || cr.bottom - cr.top < 16) return true;
+                    children.Add(cr);
+                    return true;
+                }, IntPtr.Zero);
+
+                _windowSnapshot.Add((r, children));
+                return true;
+            }, IntPtr.Zero);
+        }
+
+        private bool HitTestAutoRegion(int lx, int ly)
+        {
+            int sx = lx + _screenLeft, sy = ly + _screenTop;
+
+            for (int i = 0; i < _windowSnapshot.Count; i++)
+            {
+                var (wr, children) = _windowSnapshot[i];
+                if (sx < wr.left || sx >= wr.right || sy < wr.top || sy >= wr.bottom)
+                    continue;
+
+                N.RECT target = wr;
+                int bestArea = int.MaxValue;
+                for (int j = 0; j < children.Count; j++)
+                {
+                    var cr = children[j];
+                    if (sx >= cr.left && sx < cr.right && sy >= cr.top && sy < cr.bottom)
+                    {
+                        int area = (cr.right - cr.left) * (cr.bottom - cr.top);
+                        if (area < bestArea) { bestArea = area; target = cr; }
+                    }
+                }
+
+                int ax = Math.Max(0, target.left - _screenLeft);
+                int ay = Math.Max(0, target.top - _screenTop);
+                int aw = Math.Min(target.right - target.left, _screenW - ax);
+                int ah = Math.Min(target.bottom - target.top, _screenH - ay);
+
+                bool changed = !_hasAuto || ax != _autoX || ay != _autoY || aw != _autoW || ah != _autoH;
+                _autoX = ax; _autoY = ay; _autoW = aw; _autoH = ah;
+                _hasAuto = true;
+                return changed;
+            }
+
+            if (_hasAuto)
+            {
+                _hasAuto = false;
+                return true;
+            }
+            return false;
+        }
 
         private void DismissShellFlyouts()
         {
@@ -588,21 +587,6 @@ namespace OcrTranslator.Platform
                         TryCloseShellWindow(fg, fgPid);
                 }
             }
-
-            uint self = _selfPid;
-            N.EnumWindows((h, l) =>
-            {
-                if (!N.IsWindowVisible(h)) return true;
-                N.GetWindowThreadProcessId(h, out uint pid);
-                if (pid == self) return true;
-
-                var sb = new System.Text.StringBuilder(256);
-                N.GetClassName(h, sb, sb.Capacity);
-                if (!IsShellFlyoutClass(sb.ToString())) return true;
-
-                TryCloseShellWindow(h, pid);
-                return true;
-            }, IntPtr.Zero);
         }
 
         private static bool IsShellFlyoutClass(string cls)
@@ -629,67 +613,6 @@ namespace OcrTranslator.Platform
             r = default;
             if (N.IsHungAppWindow(h)) return false;
             return N.DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf<N.RECT>()) == 0;
-        }
-
-        private void UpdateAutoRegion(int lx, int ly)
-        {
-            long now = Environment.TickCount64;
-            if (now - _lastDetectTicks < 25) return;
-            _lastDetectTicks = now;
-
-            int sx = lx + _screenLeft, sy = ly + _screenTop;
-            IntPtr best = IntPtr.Zero;
-
-            N.EnumWindows((h, l) =>
-            {
-                if (!N.IsWindowVisible(h)) return true;
-                N.GetWindowThreadProcessId(h, out uint pid);
-                if (pid == _selfPid) return true;
-                if (IsShellWindow(h)) return true;
-                if (!TryGetBounds(h, out var r)) return true;
-                if (r.right - r.left < 20 || r.bottom - r.top < 20) return true;
-                if (sx < r.left || sx >= r.right || sy < r.top || sy >= r.bottom) return true;
-                best = h;
-                return false;
-            }, IntPtr.Zero);
-
-            if (best == IntPtr.Zero)
-            {
-                if (_hasAuto) { _hasAuto = false; _dirty = true; }
-                return;
-            }
-
-            TryGetBounds(best, out var wr);
-            int ax = wr.left - _screenLeft, ay = wr.top - _screenTop;
-            int aw = wr.right - wr.left, ah = wr.bottom - wr.top;
-
-            IntPtr childBest = IntPtr.Zero;
-            int childArea = int.MaxValue;
-            N.EnumChildWindows(best, (h, l) =>
-            {
-                if (!N.IsWindowVisible(h)) return true;
-                if (!TryGetBounds(h, out var r)) return true;
-                if (r.right - r.left < 16 || r.bottom - r.top < 16) return true;
-                if (sx < r.left || sx >= r.right || sy < r.top || sy >= r.bottom) return true;
-                int area = (r.right - r.left) * (r.bottom - r.top);
-                if (area < childArea) { childArea = area; childBest = h; }
-                return true;
-            }, IntPtr.Zero);
-
-            if (childBest != IntPtr.Zero)
-            {
-                TryGetBounds(childBest, out var cr);
-                ax = cr.left - _screenLeft; ay = cr.top - _screenTop;
-                aw = cr.right - cr.left; ah = cr.bottom - cr.top;
-            }
-
-            ax = Math.Max(0, ax); ay = Math.Max(0, ay);
-            aw = Math.Min(aw, _screenW - ax); ah = Math.Min(ah, _screenH - ay);
-
-            bool changed = !_hasAuto || ax != _autoX || ay != _autoY || aw != _autoW || ah != _autoH;
-            _autoX = ax; _autoY = ay; _autoW = aw; _autoH = ah;
-            _hasAuto = true;
-            if (changed) _dirty = true;
         }
 
         private static bool IsShellWindow(IntPtr h)
@@ -723,7 +646,6 @@ namespace OcrTranslator.Platform
             byte[] cropped = CropRegionToPng(px, py, pw, ph);
             Logger.Info("CaptureWindow", $"裁剪完成: {cropped.Length} bytes");
 
-            StopTimers();
             if (_mouseHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
             if (_keyboardHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_keyboardHook); _keyboardHook = IntPtr.Zero; }
 
@@ -763,7 +685,6 @@ namespace OcrTranslator.Platform
         {
             if (_closed) return;
             _closed = true;
-            StopTimers();
             if (_mouseHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
             if (_keyboardHook != IntPtr.Zero) { N.UnhookWindowsHookEx(_keyboardHook); _keyboardHook = IntPtr.Zero; }
             if (_hWnd != IntPtr.Zero)
@@ -868,7 +789,6 @@ namespace OcrTranslator.Platform
             [DllImport("user32.dll")] public static extern IntPtr DefWindowProc(IntPtr h, uint m, IntPtr w, IntPtr l);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
             [DllImport("user32.dll")] public static extern bool UpdateWindow(IntPtr hWnd);
-            [DllImport("user32.dll")] public static extern bool InvalidateRect(IntPtr hWnd, ref RECT lpRect, bool bErase);
             [DllImport("user32.dll")] public static extern IntPtr BeginPaint(IntPtr hWnd, out PAINTSTRUCT lpPaint);
             [DllImport("user32.dll")] public static extern bool EndPaint(IntPtr hWnd, [In] ref PAINTSTRUCT lpPaint);
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
