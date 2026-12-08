@@ -110,20 +110,26 @@
                         </controls:SettingsCard>
 
                         <controls:SettingsCard Header="翻译引擎"
-                                               Description="支持百度翻译，或对接 OpenAI 兼容接口（本地 Ollama / DeepSeek 等）">
-                            <ComboBox x:Name="TranslateProviderComboBox" MinWidth="220">
-                                <ComboBoxItem Content="百度翻译" Tag="baidu"/>
+                                               Description="日常推荐「百度翻译」；若需大模型翻译，可选 OpenAI 兼容（需本机运行 Ollama 或填写 DeepSeek 等云端地址）">
+                            <ComboBox x:Name="TranslateProviderComboBox" MinWidth="260">
+                                <ComboBoxItem Content="百度翻译（推荐）" Tag="baidu"/>
                                 <ComboBoxItem Content="OpenAI 兼容 / 本地 Ollama" Tag="openai"/>
                             </ComboBox>
                         </controls:SettingsCard>
 
                         <controls:SettingsCard Header="OpenAI 兼容 / 本地 Ollama 配置"
-                                               Description="本地离线可填 http://127.0.0.1:11434/v1 与 translategemma:4b / hy-mt（本地密钥可留空）">
-                            <StackPanel Spacing="8" Width="428">
+                                               Description="未安装本机 Ollama 时请选百度翻译，或改填云端 Base URL 与 API Key">
+                            <StackPanel Spacing="8" Width="440">
                                 <TextBox x:Name="OpenAiBaseUrlBox" PlaceholderText="http://127.0.0.1:11434/v1" Header="Base URL"/>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBox x:Name="OpenAiModelBox" PlaceholderText="translategemma:4b" Width="210" Header="模型名称"/>
-                                    <PasswordBox x:Name="OpenAiApiKeyBox" PlaceholderText="API Key（本地可留空）" Width="210" Header="API Key" PasswordRevealMode="Peek"/>
+                                    <TextBox x:Name="OpenAiModelBox" PlaceholderText="translategemma:4b" Width="216" Header="模型名称"/>
+                                    <PasswordBox x:Name="OpenAiApiKeyBox" PlaceholderText="API Key（本地可留空）" Width="216" Header="API Key" PasswordRevealMode="Peek"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button x:Name="TestOpenAiBtn" Content="测试连接" Click="TestOpenAiBtn_Click"
+                                            CornerRadius="6" Padding="12,5"/>
+                                    <TextBlock x:Name="OpenAiTestResultText" Text="" FontSize="12" VerticalAlignment="Center"
+                                               Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="330"/>
                                 </StackPanel>
                             </StackPanel>
                         </controls:SettingsCard>

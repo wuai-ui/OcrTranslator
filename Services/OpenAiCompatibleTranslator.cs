@@ -29,9 +29,24 @@ public sealed class OpenAiCompatibleTranslator : ITranslator
     public async Task<string> TranslateAsync(string text, string toLang, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text)) return "";
+        return await SendChatTranslationAsync(
+            _settings.OpenAiBaseUrl,
+            _settings.OpenAiModel,
+            _settings.OpenAiApiKey,
+            text,
+            toLang,
+            ct);
+    }
 
-        string endpoint = LlmOutputCleaner.BuildChatCompletionsUrl(_settings.OpenAiBaseUrl);
-        string model = _settings.OpenAiModel.Trim();
+    /// <summary>供设置页「测试连接」验证 Base URL / 模型 / Key 是否可用。</summary>
+    public Task<string> TestConnectionAsync(string baseUrl, string model, string apiKey, CancellationToken ct = default)
+        => SendChatTranslationAsync(baseUrl, model, apiKey, "Hello", "zh", ct);
+
+    private async Task<string> SendChatTranslationAsync(
+        string baseUrl, string rawModel, string apiKey, string text, string toLang, CancellationToken ct)
+    {
+        string endpoint = LlmOutputCleaner.BuildChatCompletionsUrl(baseUrl);
+        string model = (rawModel ?? "").Trim();
         if (string.IsNullOrWhiteSpace(model))
             throw new Exception("请先在控制中心填写模型名称（如 translategemma:4b / deepseek-chat）");
 
@@ -58,34 +73,50 @@ public sealed class OpenAiCompatibleTranslator : ITranslator
             Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
         };
 
-        string apiKey = _settings.OpenAiApiKey;
         if (!string.IsNullOrWhiteSpace(apiKey))
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
 
         var client = _httpFactory.CreateClient("openai-trans");
-        using var response = await client.SendAsync(req, ct);
-        string respStr = await response.Content.ReadAsStringAsync(ct);
-
-        if (!response.IsSuccessStatusCode)
+        HttpResponseMessage response;
+        try
         {
-            string detail = ExtractErrorMessage(respStr);
-            throw new Exception($"模型接口返回 HTTP {(int)response.StatusCode}: {detail}");
+            response = await client.SendAsync(req, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            string host = Uri.TryCreate(endpoint, UriKind.Absolute, out var u) ? $"{u.Host}:{u.Port}" : endpoint;
+            bool isLocal = host.StartsWith("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+                        || host.StartsWith("localhost", StringComparison.OrdinalIgnoreCase);
+            if (isLocal)
+                throw new Exception($"无法连接本地模型服务 ({host})：请确认已启动 Ollama/LM Studio，或到「控制中心 → API 与密钥」将翻译引擎切回「百度翻译」", ex);
+            throw new Exception($"无法连接到翻译接口 ({host})：{ex.Message}", ex);
         }
 
-        using var doc = JsonDocument.Parse(respStr);
-        if (doc.RootElement.TryGetProperty("choices", out var choices)
-            && choices.ValueKind == JsonValueKind.Array
-            && choices.GetArrayLength() > 0)
+        using (response)
         {
-            var first = choices[0];
-            if (first.TryGetProperty("message", out var msg)
-                && msg.TryGetProperty("content", out var content))
+            string respStr = await response.Content.ReadAsStringAsync(ct);
+
+            if (!response.IsSuccessStatusCode)
             {
-                return LlmOutputCleaner.CleanTranslationOutput(content.GetString());
+                string detail = ExtractErrorMessage(respStr);
+                throw new Exception($"模型接口返回 HTTP {(int)response.StatusCode}: {detail}");
             }
-        }
 
-        throw new Exception("模型接口响应格式异常，未包含 choices[0].message.content");
+            using var doc = JsonDocument.Parse(respStr);
+            if (doc.RootElement.TryGetProperty("choices", out var choices)
+                && choices.ValueKind == JsonValueKind.Array
+                && choices.GetArrayLength() > 0)
+            {
+                var first = choices[0];
+                if (first.TryGetProperty("message", out var msg)
+                    && msg.TryGetProperty("content", out var content))
+                {
+                    return LlmOutputCleaner.CleanTranslationOutput(content.GetString());
+                }
+            }
+
+            throw new Exception("模型接口响应格式异常，未包含 choices[0].message.content");
+        }
     }
 
     private static string ExtractErrorMessage(string body)

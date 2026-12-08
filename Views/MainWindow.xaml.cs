@@ -354,11 +354,20 @@ namespace OcrTranslator.Views
                 OcrMode mode = OcrModes.ByDisplayName(modeName);
 
                 CancelActiveOcr();
+                Vm.CancelTranslation();
+
+                // 新一次识别开始瞬间立即清空上次的原文/译文/耗时与残留提示，避免先展示旧内容
+                Vm.OriginalText = string.Empty;
+                Vm.TranslatedText = string.Empty;
+                Vm.OcrElapsed = string.Empty;
+                Vm.TranslateElapsed = string.Empty;
+                Vm.TranslateDirection = string.Empty;
+                StatusInfoBar.IsOpen = false;
+
                 var cts = new CancellationTokenSource();
                 _ocrCts = cts;
                 Vm.IsRecognizing = true;
                 Vm.OcrStatusText = $"正在识别（{mode.DisplayName}）…";
-                Vm.OcrElapsed = string.Empty;
 
                 try
                 {

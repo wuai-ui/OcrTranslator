@@ -21,6 +21,7 @@ namespace OcrTranslator.Views
         private readonly ThemeService _theme;
         private readonly OfflineModelManager _offlineModels;
         private readonly RapidOcrLocalEngine _rapidOcr;
+        private readonly OpenAiCompatibleTranslator _openAiTranslator;
         private System.Threading.CancellationTokenSource _modelDownloadCts;
 
         /// <summary>设置页数据（模式/字体开关、字体搜索）。</summary>
@@ -82,6 +83,7 @@ namespace OcrTranslator.Views
             _theme = App.Services.GetService<ThemeService>();
             _offlineModels = App.Services.GetService<OfflineModelManager>();
             _rapidOcr = App.Services.GetService<RapidOcrLocalEngine>();
+            _openAiTranslator = App.Services.GetService<OpenAiCompatibleTranslator>();
             Vm = new SettingsViewModel();
 
             InitializeComponent();
@@ -564,6 +566,29 @@ namespace OcrTranslator.Views
             _rapidOcr.ResetSession();
             _offlineModels.DeleteModels(tier);
             RefreshOfflineModelStatus();
+        }
+
+        private async void TestOpenAiBtn_Click(object sender, RoutedEventArgs e)
+        {
+            TestOpenAiBtn.IsEnabled = false;
+            OpenAiTestResultText.Text = "正在测试连通性…";
+            try
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
+                string result = await _openAiTranslator.TestConnectionAsync(
+                    OpenAiBaseUrlBox.Text, OpenAiModelBox.Text, OpenAiApiKeyBox.Password, cts.Token);
+                sw.Stop();
+                OpenAiTestResultText.Text = $"连接成功 ({sw.ElapsedMilliseconds}ms)：Hello → {result}";
+            }
+            catch (Exception ex)
+            {
+                OpenAiTestResultText.Text = ex.Message;
+            }
+            finally
+            {
+                TestOpenAiBtn.IsEnabled = true;
+            }
         }
 
         private void SaveSettings_Click(object sender, RoutedEventArgs e)
