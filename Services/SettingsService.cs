@@ -60,8 +60,8 @@ public sealed class SettingsService
     public bool IsFontShown(string fontName) => AppSettings.GetBool($"ShowFont_{fontName}", true);
     public void SetFontShown(string fontName, bool shown) => AppSettings.Set($"ShowFont_{fontName}", shown);
 
-    // ── 默认 OCR 识别模式 ────────────────────────────────────
-    public string DefaultOcrMode { get => AppSettings.GetString("DefaultOcrMode", "通用-标准") ?? "通用-标准"; set => AppSettings.Set("DefaultOcrMode", value); }
+    // ── 默认 OCR 识别模式（含位置接口与本地离线共用 OcrLayoutFormatter 同行排版逻辑） ──
+    public string DefaultOcrMode { get => AppSettings.GetString("DefaultOcrMode", "通用-含位置") ?? "通用-含位置"; set => AppSettings.Set("DefaultOcrMode", value); }
 
     // ── 双栏字体持久化 ───────────────────────────────────────
     public string OriginalFont { get => AppSettings.GetString("OriginalFont", "Consolas") ?? "Consolas"; set => AppSettings.Set("OriginalFont", value); }

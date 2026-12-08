@@ -43,14 +43,14 @@ public static class OcrModes
 {
     public static readonly IReadOnlyList<OcrMode> All = new[]
     {
-        new OcrMode("通用-标准",           "general_basic",     OcrCategory.General,         "50000次/天"),
+        new OcrMode("通用-含位置",         "general",           OcrCategory.General,         "500次/天 · 同行排版"),
+        new OcrMode("高精-含位置",         "accurate",          OcrCategory.General,         "50次/天 · 同行排版"),
+        new OcrMode("通用-标准",           "general_basic",     OcrCategory.General,         "50000次/天 · 无坐标"),
+        new OcrMode("高精-标准",           "accurate_basic",    OcrCategory.General,         "500次/天 · 无坐标"),
         new OcrMode("离线表格 (Markdown)", "offline_table_md",  OcrCategory.OfflineTableMd,  "本地离线 · 免费", Structured: true),
         new OcrMode("离线表格 (粘Excel)",  "offline_table_tsv", OcrCategory.OfflineTableTsv, "本地离线 · 免费", Structured: true),
         new OcrMode("公式/排版 (视觉模型)","vision_markdown",   OcrCategory.VisionMarkdown,  "OpenAI Vision",  Structured: true),
-        new OcrMode("通用-含位置",         "general",           OcrCategory.General,         "500次/天"),
-        new OcrMode("高精-标准",    "accurate_basic",     OcrCategory.General,  "500次/天"),
-        new OcrMode("高精-含位置",  "accurate",           OcrCategory.General,  "50次/天"),
-        new OcrMode("网络图",       "webimage",           OcrCategory.General,  "500次/天"),
+        new OcrMode("网络图",              "webimage",          OcrCategory.General,         "500次/天"),
         new OcrMode("手写识别",     "handwriting",        OcrCategory.General,  "50次/天"),
         new OcrMode("数字识别",     "numbers",            OcrCategory.General,  "200次/天"),
         new OcrMode("身份证",       "idcard",             OcrCategory.IdCard,   "500次/天"),

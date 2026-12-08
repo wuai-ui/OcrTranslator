@@ -31,11 +31,15 @@ public sealed class BaiduOcrEngine : IOcrEngine
         byte[] payloadBytes = OcrImageOptimizer.OptimizeForUpload(imageBytes);
         string base64Image = Convert.ToBase64String(payloadBytes);
 
-        // 支持 Token 失效（110/111）自动刷新重试一次
-        for (int attempt = 0; attempt < 2; attempt++)
+        // 支持 Token 失效（110/111）自动刷新重试，以及含位置接口日配额耗尽（17）自动回退对应无坐标基础接口
+        string activeApiPath = mode.ApiPath;
+        bool tokenRetried = false;
+        bool quotaFallbackDone = false;
+
+        for (int attempt = 0; attempt < 3; attempt++)
         {
             string token = await _tokens.GetOcrTokenAsync(ct);
-            string url = $"https://aip.baidubce.com/rest/2.0/ocr/v1/{mode.ApiPath}?access_token={Uri.EscapeDataString(token)}";
+            string url = $"https://aip.baidubce.com/rest/2.0/ocr/v1/{activeApiPath}?access_token={Uri.EscapeDataString(token)}";
 
             var parameters = new List<KeyValuePair<string, string>>
             {
@@ -44,7 +48,7 @@ public sealed class BaiduOcrEngine : IOcrEngine
             if (mode.Category == OcrCategory.IdCard)
                 parameters.Add(new KeyValuePair<string, string>("id_card_side", "front"));
             // 无坐标基础接口开启段落合并，减少长文/句子被强行逐行拆断
-            if (mode.ApiPath is "general_basic" or "accurate_basic")
+            if (activeApiPath is "general_basic" or "accurate_basic")
                 parameters.Add(new KeyValuePair<string, string>("paragraph", "true"));
 
             using var content = new FormUrlEncodedContent(parameters);
@@ -60,10 +64,19 @@ public sealed class BaiduOcrEngine : IOcrEngine
             if (doc.RootElement.TryGetProperty("error_code", out var errCodeEl))
             {
                 int errCode = errCodeEl.ValueKind == JsonValueKind.Number ? errCodeEl.GetInt32() : 0;
-                if (attempt == 0 && (errCode == 110 || errCode == 111))
+                if (!tokenRetried && (errCode == 110 || errCode == 111))
                 {
+                    tokenRetried = true;
                     Logger.Warn("BaiduOcr", $"Token 失效 (error_code={errCode})，刷新后自动重试");
                     _tokens.InvalidateOcrToken();
+                    continue;
+                }
+                if (!quotaFallbackDone && errCode == 17 && activeApiPath is "general" or "accurate")
+                {
+                    quotaFallbackDone = true;
+                    string fallback = activeApiPath == "accurate" ? "accurate_basic" : "general_basic";
+                    Logger.Warn("BaiduOcr", $"含位置接口 {activeApiPath} 今日配额已满 (17)，自动回退 {fallback}");
+                    activeApiPath = fallback;
                     continue;
                 }
                 string errMsg = doc.RootElement.TryGetProperty("error_msg", out var err) ? err.GetString() ?? "未知错误" : $"错误码 {errCode}";
