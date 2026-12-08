@@ -242,7 +242,8 @@ namespace OcrTranslator.Views
             var failed = new List<string>();
 
             string ocrHotkey = _settings.OcrHotkey;
-            if (OcrHotkeyBadge != null) OcrHotkeyBadge.Text = ocrHotkey;
+            if (CaptureButton != null)
+                ToolTipService.SetToolTip(CaptureButton, $"开始选区截图识别 ({ocrHotkey})");
             if (_hotkeyManager.RegisterHotkey(ocrHotkey, "OCR"))
                 Logger.Info("MainWindow", $"注册 OCR 热键: {ocrHotkey}");
             else
@@ -355,10 +356,8 @@ namespace OcrTranslator.Views
 
                 ForceForeground();
 
-                string modeName = ModeComboBox.SelectedItem != null
-                    ? ((ComboBoxItem)ModeComboBox.SelectedItem).Content!.ToString()!
-                    : "通用-标准";
-                OcrMode mode = OcrModes.ByDisplayName(modeName);
+                OcrMode mode = (ModeComboBox.SelectedItem as ComboBoxItem)?.Tag as OcrMode
+                    ?? OcrModes.ByDisplayName((ModeComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString());
 
                 CancelActiveOcr();
                 Vm.CancelTranslation();
@@ -554,21 +553,52 @@ namespace OcrTranslator.Views
         {
             if (ModeComboBox != null)
             {
+                string? prevApiPath = ((ModeComboBox.SelectedItem as ComboBoxItem)?.Tag as OcrMode)?.ApiPath;
                 ModeComboBox.Items.Clear();
-                foreach (var m in OcrModes.All)
+
+                string provider = _settings.OcrProvider;
+                if (provider == "windows")
                 {
-                    if (_settings.IsModeShown(m.DisplayName))
-                        ModeComboBox.Items.Add(new ComboBoxItem { Content = m.DisplayName });
+                    // 系统原生离线仅支持单一通用文本识别，直接隐藏多余下拉框
+                    var general = OcrModes.ByDisplayName("通用-标准");
+                    ModeComboBox.Items.Add(new ComboBoxItem { Content = "通用文字", Tag = general });
+                    ModeComboBox.SelectedIndex = 0;
+                    ModeComboBox.Visibility = Visibility.Collapsed;
                 }
-                string defaultMode = _settings.DefaultOcrMode;
-                int defaultModeIdx = 0;
-                for (int i = 0; i < ModeComboBox.Items.Count; i++)
+                else if (provider == "rapid")
                 {
-                    if (((ModeComboBox.Items[i] as ComboBoxItem)?.Content?.ToString()) == defaultMode)
-                    { defaultModeIdx = i; break; }
+                    // 本地离线模式：只展示真正离线可用（以及已配视觉大模型）的模式，不出现百度证件/票据等无关项
+                    ModeComboBox.Items.Add(new ComboBoxItem { Content = "通用文字", Tag = OcrModes.ByDisplayName("通用-标准") });
+                    ModeComboBox.Items.Add(new ComboBoxItem { Content = "表格 → Markdown", Tag = OcrModes.ByDisplayName("离线表格 (Markdown)") });
+                    ModeComboBox.Items.Add(new ComboBoxItem { Content = "表格 → Excel", Tag = OcrModes.ByDisplayName("离线表格 (粘Excel)") });
+                    bool hasVision = !string.IsNullOrWhiteSpace(_settings.OpenAiBaseUrl)
+                        && (!string.IsNullOrWhiteSpace(_settings.OpenAiVisionModel) || !string.IsNullOrWhiteSpace(_settings.OpenAiModel));
+                    if (hasVision)
+                        ModeComboBox.Items.Add(new ComboBoxItem { Content = "公式/排版 (视觉模型)", Tag = OcrModes.ByDisplayName("公式/排版 (视觉模型)") });
+
+                    SelectModeByApiPathOrDefault(prevApiPath, null);
+                    ModeComboBox.Visibility = Visibility.Visible;
                 }
-                if (ModeComboBox.Items.Count > 0) ModeComboBox.SelectedIndex = defaultModeIdx;
+                else
+                {
+                    // 智能路由 / 百度云端：展示用户在设置页勾选的完整模式列表
+                    foreach (var m in OcrModes.All)
+                    {
+                        if (_settings.IsModeShown(m.DisplayName))
+                            ModeComboBox.Items.Add(new ComboBoxItem { Content = m.DisplayName, Tag = m });
+                    }
+                    SelectModeByApiPathOrDefault(prevApiPath, _settings.DefaultOcrMode);
+                    ModeComboBox.Visibility = ModeComboBox.Items.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+                }
             }
+
+            // 未配置百度语音密钥时自动收起百度专属的朗读/语音按钮，避免离线/纯翻译场景工具栏冗余
+            bool hasTtsKeys = !string.IsNullOrWhiteSpace(_settings.VoiceApiKey)
+                && !string.IsNullOrWhiteSpace(_settings.VoiceSecretKey);
+            var ttsVis = hasTtsKeys ? Visibility.Visible : Visibility.Collapsed;
+            if (PlaySpeechButton != null) PlaySpeechButton.Visibility = ttsVis;
+            if (VoiceOptionsBtn != null) VoiceOptionsBtn.Visibility = ttsVis;
+            if (SpeakTranslatedBtn != null) SpeakTranslatedBtn.Visibility = ttsVis;
 
             if (LeftFontFlyout != null && RightFontFlyout != null)
             {
@@ -605,6 +635,29 @@ namespace OcrTranslator.Views
             _tokenProvider.UpdateCredentials(
                 _settings.OcrApiKey, _settings.OcrSecretKey,
                 _settings.VoiceApiKey, _settings.VoiceSecretKey);
+        }
+
+        private void SelectModeByApiPathOrDefault(string? preferredApiPath, string? defaultDisplayName)
+        {
+            if (ModeComboBox == null || ModeComboBox.Items.Count == 0) return;
+            int matchIdx = 0;
+            if (!string.IsNullOrEmpty(preferredApiPath))
+            {
+                for (int i = 0; i < ModeComboBox.Items.Count; i++)
+                {
+                    if (((ModeComboBox.Items[i] as ComboBoxItem)?.Tag as OcrMode)?.ApiPath == preferredApiPath)
+                    { matchIdx = i; break; }
+                }
+            }
+            else if (!string.IsNullOrEmpty(defaultDisplayName))
+            {
+                for (int i = 0; i < ModeComboBox.Items.Count; i++)
+                {
+                    if (((ModeComboBox.Items[i] as ComboBoxItem)?.Content?.ToString()) == defaultDisplayName)
+                    { matchIdx = i; break; }
+                }
+            }
+            ModeComboBox.SelectedIndex = matchIdx;
         }
 
         private void ApplyFont(TextBox? target, string fontName)

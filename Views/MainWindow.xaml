@@ -87,10 +87,6 @@
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <FontIcon Glyph="&#xE722;" FontSize="13"/>
                             <TextBlock Text="截图识别" VerticalAlignment="Center"/>
-                            <Border Background="#33FFFFFF" CornerRadius="3" Padding="4,1" Margin="2,0,0,0">
-                                <TextBlock x:Name="OcrHotkeyBadge" Text="Shift+S" FontSize="10"
-                                           FontFamily="{StaticResource MonospaceFontFamily}" Opacity="0.92"/>
-                            </Border>
                         </StackPanel>
                     </Button>
 

@@ -53,7 +53,7 @@ public sealed class OfflineModelManager
     {
         TierV6Tiny => "PP-OCRv6 超轻",
         TierV6Small => "PP-OCRv6 多语",
-        _ => "PP-OCRv5 极速",
+        _ => "v4+v5 融合离线",
     };
 
     public static string GetTierDirectory(string? tier) => NormalizeTier(tier) switch
@@ -171,7 +171,7 @@ public sealed class OfflineModelManager
             {
                 TierV6Tiny => "未下载（约 6 MB · 超轻极快）",
                 TierV6Small => "未下载（约 31 MB · 50 语高精度）",
-                _ => "未下载（约 20 MB · ~120ms 秒出）",
+                _ => "未下载（约 20.5 MB · v4 检测 + v5 识别，表格/小字优化）",
             };
 
         var paths = ResolvePaths(norm);
@@ -180,7 +180,13 @@ public sealed class OfflineModelManager
         {
             if (File.Exists(p)) total += new FileInfo(p).Length;
         }
-        return $"已就绪（{total / (1024.0 * 1024.0):F1} MB）";
+        string detail = norm switch
+        {
+            TierV6Tiny => "PP-OCRv6_det_tiny + rec_tiny",
+            TierV6Small => "PP-OCRv6_det_small + rec_small",
+            _ => "检测 ch_PP-OCRv4_det + 识别 ch_PP-OCRv5_rec",
+        };
+        return $"已就绪（{total / (1024.0 * 1024.0):F1} MB · {detail}）";
     }
 
     public async Task<ModelPaths> EnsureDownloadedAsync(string? tier, IProgress<string>? progress = null, CancellationToken ct = default)

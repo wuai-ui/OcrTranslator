@@ -81,21 +81,21 @@
                         <TextBlock Text="引擎与密钥配置" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
 
                         <controls:SettingsCard Header="OCR 识别引擎"
-                                               Description="按速度、精度与联网需求自由切换">
+                                               Description="按速度、精度与联网需求自由切换；主界面下拉模式将自动随引擎精简">
                             <ComboBox x:Name="OcrProviderComboBox" Width="340">
-                                <ComboBoxItem Content="智能（通用本地 · 票据百度 · 推荐）" Tag="auto"/>
-                                <ComboBoxItem Content="本地离线（PP-OCR · 断网 · ~100ms）" Tag="rapid"/>
-                                <ComboBoxItem Content="百度云端（需Key · 17模式含票据）" Tag="baidu"/>
-                                <ComboBoxItem Content="系统离线（0下载 · 极快 · 精度一般）" Tag="windows"/>
+                                <ComboBoxItem Content="智能（通用走本地离线 · 票据走百度 · 推荐）" Tag="auto"/>
+                                <ComboBoxItem Content="本地离线（PP-OCR · 断网可用 · 免密钥）" Tag="rapid"/>
+                                <ComboBoxItem Content="百度云端（需密钥 · 支持证件/票据/手写）" Tag="baidu"/>
+                                <ComboBoxItem Content="系统离线（Windows 原生 · 0下载 · 极快）" Tag="windows"/>
                             </ComboBox>
                         </controls:SettingsCard>
 
                         <controls:SettingsCard Header="本地离线模型"
-                                               Description="速度与精度取舍（ModelScope 国内源）">
+                                               Description="速度与精度取舍（ModelScope 国内源；融合版使用 v4 紧框检测 + v5 高精识别）">
                             <StackPanel Spacing="8">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <ComboBox x:Name="OfflineTierComboBox" Width="290" SelectionChanged="OfflineTierComboBox_SelectionChanged">
-                                        <ComboBoxItem Content="PP-OCRv5 Mobile（20M·~100ms·推荐）" Tag="v5-mobile"/>
+                                        <ComboBoxItem Content="v4 Det + v5 Rec 融合（20M·表格/小字优化·推荐）" Tag="v5-mobile"/>
                                         <ComboBoxItem Content="PP-OCRv6 Tiny（6M·超轻·精度略低）" Tag="v6-tiny"/>
                                         <ComboBoxItem Content="PP-OCRv6 Small（31M·~650ms·50语）" Tag="v6-small"/>
                                     </ComboBox>
