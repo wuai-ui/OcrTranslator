@@ -376,6 +376,7 @@ namespace OcrTranslator.Views
                 Vm.IsRecognizing = true;
                 Vm.OcrStatusText = $"正在识别（{mode.DisplayName}）…";
 
+                string? recognizedForTranslate = null;
                 try
                 {
                     Stopwatch sw = Stopwatch.StartNew();
@@ -386,9 +387,6 @@ namespace OcrTranslator.Views
                     Logger.Info("MainWindow", $"OCR完成, 长度={ocrResult?.Length ?? 0}, 耗时={sw.ElapsedMilliseconds}ms");
                     Vm.OriginalText = ocrResult ?? string.Empty;
                     Vm.OcrElapsed = $"{sw.ElapsedMilliseconds} ms";
-                    Vm.TranslatedText = string.Empty;
-                    Vm.TranslateElapsed = string.Empty;
-                    Vm.TranslateDirection = string.Empty;
 
                     if (string.IsNullOrEmpty(ocrResult))
                         ShowInfo(InfoBarSeverity.Warning, "未检测到有效字符");
@@ -396,7 +394,7 @@ namespace OcrTranslator.Views
                     ApplyPostOcrFocus();
 
                     if (_settings.AutoTranslate && !string.IsNullOrEmpty(ocrResult) && !mode.IsStructured)
-                        await Vm.TranslateTextAsync(ocrResult);
+                        recognizedForTranslate = ocrResult;
                 }
                 catch (OperationCanceledException)
                 {
@@ -412,6 +410,7 @@ namespace OcrTranslator.Views
                 }
                 finally
                 {
+                    // OCR 一结束立刻关闭左栏「正在识别」进度条，绝不拖到翻译完成后才关闭
                     if (ReferenceEquals(_ocrCts, cts))
                     {
                         _ocrCts = null;
@@ -420,6 +419,10 @@ namespace OcrTranslator.Views
                     }
                     cts.Dispose();
                 }
+
+                // 自动翻译完全解耦为独立异步流程（仅驱动右栏翻译进度条）
+                if (recognizedForTranslate != null)
+                    _ = Vm.TranslateTextAsync(recognizedForTranslate);
             });
         }
 
@@ -538,6 +541,11 @@ namespace OcrTranslator.Views
         {
             if (SpeechTargetComboBox != null) SpeechTargetComboBox.SelectedIndex = 1;
             PlaySpeechButton_Click(sender, e);
+        }
+
+        private async void ReverseDirectionButton_Click(object sender, RoutedEventArgs e)
+        {
+            await Vm.ReverseAndRetranslateAsync();
         }
 
         // ── 设置 & UI ─────────────────────────────────────────

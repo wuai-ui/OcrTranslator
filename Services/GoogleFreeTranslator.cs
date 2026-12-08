@@ -53,8 +53,9 @@ public sealed class GoogleFreeTranslator : ITranslator
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            Logger.Warn("GoogleTrans", $"主端点异常，切换备用端点: {ex.Message}");
-            lastError = ex;
+            string root = GetRootMessage(ex);
+            Logger.Warn("GoogleTrans", $"主端点异常，切换备用端点: {root}");
+            lastError = new Exception(root, ex);
         }
 
         // 端点 2（备）：clients5.google.com/translate_a/t (dict-chrome-ex，共享代理下抗 429 极强)
@@ -80,10 +81,19 @@ public sealed class GoogleFreeTranslator : ITranslator
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            lastError = ex;
+            string root = GetRootMessage(ex);
+            Logger.Warn("GoogleTrans", $"备用端点异常: {root}");
+            lastError = new Exception(root, ex);
         }
 
-        throw new Exception($"谷歌翻译请求失败（请确认代理已开启且节点未被限流）：{lastError?.Message}");
+        throw new Exception($"谷歌翻译请求失败（{lastError?.Message}）");
+    }
+
+    private static string GetRootMessage(Exception ex)
+    {
+        var cur = ex;
+        while (cur.InnerException != null) cur = cur.InnerException;
+        return cur.Message;
     }
 
     public static string NormalizeTargetLang(string toLang)

@@ -71,10 +71,17 @@ public class LanguageDetectorTests
     }
 
     [Fact]
-    public void MixedText_PrefersMajority()
+    public void MixedText_ChineseMainWithTechTerms_TargetsEnglish()
     {
-        // 英文多于中文 → 译为中文
-        Assert.Equal("zh", LanguageDetector.TranslateTarget("hello world 你好"));
+        // 含技术术语的中文句子：汉字权重大于英文字母，应判为中文译英
+        Assert.Equal("en", LanguageDetector.TranslateTarget("开发者集成：使用 DeepSeek API 处理 Markdown/HTML 混排翻译"));
+    }
+
+    [Fact]
+    public void MixedText_EnglishMainWithFewChinese_TargetsChinese()
+    {
+        // 英文主干夹少量中文（英文 > 汉字*3）→ 译为中文
+        Assert.Equal("zh", LanguageDetector.TranslateTarget("hello world this is a test 你好"));
     }
 
     [Fact]

@@ -89,10 +89,18 @@ public partial class MainViewModel : ObservableObject
         await TranslateCoreAsync(OriginalText);
     }
 
-    /// <summary>翻译指定文本（供 OCR 自动翻译复用）。</summary>
-    public async Task TranslateTextAsync(string text)
+    /// <summary>翻译指定文本（供 OCR 自动翻译复用，可选强制指定目标语言）。</summary>
+    public async Task TranslateTextAsync(string text, string? overrideToLang = null)
     {
-        await TranslateCoreAsync(text);
+        await TranslateCoreAsync(text, overrideToLang);
+    }
+
+    /// <summary>反转当前翻译方向并重新翻译原文。</summary>
+    public async Task ReverseAndRetranslateAsync()
+    {
+        if (string.IsNullOrWhiteSpace(OriginalText)) return;
+        string nextLang = TranslateDirection == "EN → ZH" ? "en" : "zh";
+        await TranslateCoreAsync(OriginalText, nextLang);
     }
 
     /// <summary>取消正在进行中的翻译任务。</summary>
@@ -107,7 +115,7 @@ public partial class MainViewModel : ObservableObject
         IsTranslating = false;
     }
 
-    private async Task TranslateCoreAsync(string text)
+    private async Task TranslateCoreAsync(string text, string? overrideToLang = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
 
@@ -120,7 +128,9 @@ public partial class MainViewModel : ObservableObject
             prev.Dispose();
         }
 
-        string toLang = LanguageDetector.TranslateTarget(text);
+        string toLang = string.IsNullOrWhiteSpace(overrideToLang)
+            ? LanguageDetector.TranslateTarget(text)
+            : overrideToLang;
         TranslateDirection = toLang == "zh" ? "EN → ZH" : "ZH → EN";
         TranslateElapsed = string.Empty;
         IsTranslating = true;

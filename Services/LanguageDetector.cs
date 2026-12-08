@@ -17,13 +17,15 @@ public static class LanguageDetector
     public static int CountEnglish(string text) => EnglishChars.Matches(text).Count;
 
     /// <summary>
-    /// 翻译目标语言：英文多于中文则译为 zh，否则译为 en。
+    /// 翻译目标语言：1 个汉字信息量约等于 3~4 个英文字母，
+    /// 避免含技术术语/API 名称的中文句子被误判成英文（仅当英文权重明显占优或无汉字时译为 zh）。
     /// </summary>
     public static string TranslateTarget(string text)
     {
         int cn = CountChinese(text);
         int en = CountEnglish(text);
-        return en >= cn ? "zh" : "en";
+        if (cn == 0) return "zh";
+        return en > cn * 3 ? "zh" : "en";
     }
 
     /// <summary>

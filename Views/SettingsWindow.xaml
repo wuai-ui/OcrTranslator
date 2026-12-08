@@ -81,23 +81,23 @@
                         <TextBlock Text="引擎与密钥配置" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
 
                         <controls:SettingsCard Header="OCR 识别引擎"
-                                               Description="清晰标注各引擎速度、精度与联网需求，可按场景随时切换">
-                            <ComboBox x:Name="OcrProviderComboBox" Width="370">
-                                <ComboBoxItem Content="智能路由（通用优先本地 · 票据走百度 · 推荐）" Tag="auto"/>
-                                <ComboBoxItem Content="本地离线 OCR（飞桨 PP-OCR · 断网可用 · 约 120ms）" Tag="rapid"/>
-                                <ComboBoxItem Content="百度云端 OCR（需密钥 · 17 种模式含票据/手写）" Tag="baidu"/>
-                                <ComboBoxItem Content="Windows 系统离线（0 下载 · 极快 · 混排精度一般）" Tag="windows"/>
+                                               Description="按速度、精度与联网需求自由切换">
+                            <ComboBox x:Name="OcrProviderComboBox" Width="340">
+                                <ComboBoxItem Content="智能（通用本地 · 票据百度 · 推荐）" Tag="auto"/>
+                                <ComboBoxItem Content="本地离线（PP-OCR · 断网 · ~100ms）" Tag="rapid"/>
+                                <ComboBoxItem Content="百度云端（需Key · 17模式含票据）" Tag="baidu"/>
+                                <ComboBoxItem Content="系统离线（0下载 · 极快 · 精度一般）" Tag="windows"/>
                             </ComboBox>
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Header="本地离线模型（速度与精度取舍）"
-                                               Description="从 ModelScope 国内源按需下载；日常截图中英代码首选 PP-OCRv5 Mobile">
-                            <StackPanel Spacing="8" Width="460">
+                        <controls:SettingsCard Header="本地离线模型"
+                                               Description="速度与精度取舍（ModelScope 国内源）">
+                            <StackPanel Spacing="8">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <ComboBox x:Name="OfflineTierComboBox" Width="320" SelectionChanged="OfflineTierComboBox_SelectionChanged">
-                                        <ComboBoxItem Content="PP-OCRv5 Mobile（20MB · 极速~120ms · 中英精准 · 推荐）" Tag="v5-mobile"/>
-                                        <ComboBoxItem Content="PP-OCRv6 Tiny（6MB · 超轻~150ms · 精度略低偶粘连）" Tag="v6-tiny"/>
-                                        <ComboBoxItem Content="PP-OCRv6 Small（31MB · 偏慢~650ms · 50语高精度）" Tag="v6-small"/>
+                                    <ComboBox x:Name="OfflineTierComboBox" Width="290" SelectionChanged="OfflineTierComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="PP-OCRv5 Mobile（20M·~100ms·推荐）" Tag="v5-mobile"/>
+                                        <ComboBoxItem Content="PP-OCRv6 Tiny（6M·超轻·精度略低）" Tag="v6-tiny"/>
+                                        <ComboBoxItem Content="PP-OCRv6 Small（31M·~650ms·50语）" Tag="v6-small"/>
                                     </ComboBox>
                                     <Button x:Name="DownloadModelBtn" Content="下载模型" Click="DownloadModelBtn_Click"
                                             Background="{ThemeResource AccentBrush}" Foreground="{ThemeResource TextOnAccentBrush}"
@@ -111,31 +111,40 @@
                         </controls:SettingsCard>
 
                         <controls:SettingsCard Header="翻译引擎"
-                                               Description="免密钥且有代理推荐谷歌免费翻译；追求最高语感质量可用 OpenAI 兼容接 DeepSeek 等模型">
-                            <ComboBox x:Name="TranslateProviderComboBox" Width="370">
-                                <ComboBoxItem Content="谷歌免费翻译（免密钥 · 需代理 · 极速~230ms · 质量佳）" Tag="google"/>
-                                <ComboBoxItem Content="百度翻译（需密钥 · 免代理 · 速度快 · 稳定）" Tag="baidu"/>
-                                <ComboBoxItem Content="OpenAI 兼容 / 大模型（质量最高 · DeepSeek/本地Ollama）" Tag="openai"/>
+                                               Description="免 Key 选谷歌；追求高语感选 OpenAI 兼容（如 DeepSeek / Gemini）">
+                            <ComboBox x:Name="TranslateProviderComboBox" Width="340">
+                                <ComboBoxItem Content="谷歌免费翻译（免Key · ~230ms · 需外网）" Tag="google"/>
+                                <ComboBoxItem Content="百度翻译（需Key · 免代理 · 极速稳定）" Tag="baidu"/>
+                                <ComboBoxItem Content="OpenAI 兼容（DeepSeek/Gemini/Ollama）" Tag="openai"/>
                             </ComboBox>
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Header="OpenAI 兼容 / 本地 Ollama 配置"
-                                               Description="用于大模型翻译与「公式/排版 (视觉模型)」识别；可填 DeepSeek(https://api.deepseek.com/v1) 或本地 Ollama">
-                            <StackPanel Spacing="8" Width="460">
-                                <TextBox x:Name="OpenAiBaseUrlBox" PlaceholderText="https://api.deepseek.com/v1 或 http://127.0.0.1:11434/v1" Header="Base URL"/>
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBox x:Name="OpenAiModelBox" PlaceholderText="deepseek-flash / hy-mt" Width="226" Header="翻译模型"/>
-                                    <PasswordBox x:Name="OpenAiApiKeyBox" PlaceholderText="API Key（本地可留空）" Width="226" Header="API Key" PasswordRevealMode="Peek"/>
-                                </StackPanel>
-                                <TextBox x:Name="OpenAiVisionModelBox" PlaceholderText="如 Qwen/Qwen2.5-VL-7B-Instruct 或 qwen2.5vl（留空则复用翻译模型）" Header="视觉模型（公式/排版 OCR 专用，可选）"/>
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <Button x:Name="TestOpenAiBtn" Content="测试翻译连接" Click="TestOpenAiBtn_Click"
-                                            CornerRadius="6" Padding="12,5"/>
-                                    <TextBlock x:Name="OpenAiTestResultText" Text="" FontSize="12" VerticalAlignment="Center"
-                                               Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="330"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </controls:SettingsCard>
+                        <controls:SettingsExpander Header="OpenAI 兼容 / 大模型配置"
+                                                   Description="用于大模型翻译与「公式/排版 (视觉模型)」识别（支持 DeepSeek、Gemini 免费 Key 或本地 Ollama）"
+                                                   IsExpanded="True">
+                            <controls:SettingsExpander.Items>
+                                <controls:SettingsCard HorizontalContentAlignment="Stretch" ContentAlignment="Vertical">
+                                    <StackPanel Spacing="10">
+                                        <TextBox x:Name="OpenAiBaseUrlBox" PlaceholderText="https://api.deepseek.com/v1 或 https://generativelanguage.googleapis.com/v1beta/openai" Header="Base URL"/>
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" x:Name="OpenAiModelBox" PlaceholderText="deepseek-flash / gemini-2.5-flash-lite" Header="翻译模型"/>
+                                            <PasswordBox Grid.Column="1" x:Name="OpenAiApiKeyBox" PlaceholderText="API Key（本地 Ollama 可留空）" Header="API Key" PasswordRevealMode="Peek"/>
+                                        </Grid>
+                                        <TextBox x:Name="OpenAiVisionModelBox" PlaceholderText="如 gemini-2.5-flash / Qwen2.5-VL（留空则复用上方翻译模型）" Header="视觉模型（公式/排版 OCR 专用，可选）"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <Button x:Name="TestOpenAiBtn" Content="测试翻译连接" Click="TestOpenAiBtn_Click"
+                                                    CornerRadius="6" Padding="12,5"/>
+                                            <TextBlock x:Name="OpenAiTestResultText" Text="" FontSize="12" VerticalAlignment="Center"
+                                                       Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap" MaxWidth="420"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </controls:SettingsCard>
+                            </controls:SettingsExpander.Items>
+                        </controls:SettingsExpander>
 
                         <TextBlock Text="百度智能云密钥（DPAPI 当前用户加密存储）" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" Margin="0,6,0,0"/>
 

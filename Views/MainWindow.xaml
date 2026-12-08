@@ -256,9 +256,12 @@
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Left">
                                 <TextBlock Text="译文" FontSize="12" FontWeight="SemiBold"
                                            Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{x:Bind Vm.TranslateDirection, Mode=OneWay}" FontSize="11"
-                                           FontFamily="{StaticResource MonospaceFontFamily}"
-                                           Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center"/>
+                                <Button Padding="5,1" MinHeight="20" CornerRadius="4" BorderThickness="0" Background="Transparent"
+                                        Click="ReverseDirectionButton_Click" ToolTipService.ToolTip="点击反转翻译方向并重译">
+                                    <TextBlock Text="{x:Bind Vm.TranslateDirection, Mode=OneWay}" FontSize="11"
+                                               FontFamily="{StaticResource MonospaceFontFamily}"
+                                               Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center"/>
+                                </Button>
                                 <TextBlock Text="{x:Bind Vm.TranslatedStats, Mode=OneWay}" FontSize="11"
                                            Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                                 <TextBlock Text="{x:Bind Vm.TranslateElapsed, Mode=OneWay}" FontSize="11"
