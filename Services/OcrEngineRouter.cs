@@ -33,61 +33,69 @@ public sealed class OcrEngineRouter : IOcrEngine
         _windows = windows;
     }
 
-    public Task<string> RecognizeAsync(byte[] imageBytes, OcrMode mode, CancellationToken ct = default)
+    /// <summary>最近一次实际执行的引擎与模型说明（供主界面原文栏头实显，便于一眼核验模型切换是否生效）。</summary>
+    public string LastExecutedLabel { get; private set; } = string.Empty;
+
+    public async Task<string> RecognizeAsync(byte[] imageBytes, OcrMode mode, CancellationToken ct = default)
     {
         // 专用模式优先直达对应引擎
         if (mode.Category is OcrCategory.OfflineTableMd or OcrCategory.OfflineTableTsv)
         {
+            LastExecutedLabel = mode.Category == OcrCategory.OfflineTableTsv ? "离线表格 Excel" : "离线表格 MD";
             Logger.Info("OcrRouter", $"使用离线表格引擎 ({mode.DisplayName})");
-            return _table.RecognizeAsync(imageBytes, mode, ct);
+            return await _table.RecognizeAsync(imageBytes, mode, ct);
         }
 
         if (mode.Category == OcrCategory.VisionMarkdown)
         {
+            LastExecutedLabel = "视觉大模型";
             Logger.Info("OcrRouter", "使用视觉大模型 OCR (公式/复杂排版转 Markdown)");
-            return _vision.RecognizeAsync(imageBytes, mode, ct);
+            return await _vision.RecognizeAsync(imageBytes, mode, ct);
         }
 
         string provider = _settings.OcrProvider;
+        string tierName = OfflineModelManager.GetDisplayName(_settings.OfflineOcrTier);
 
         if (provider == "rapid")
         {
-            Logger.Info("OcrRouter", "使用本地高精度离线 OCR (PP-OCRv6)");
-            return _rapid.RecognizeAsync(imageBytes, mode, ct);
+            LastExecutedLabel = $"本地 {tierName}";
+            Logger.Info("OcrRouter", $"使用本地离线 OCR: tier={_settings.OfflineOcrTier} ({tierName})");
+            return await _rapid.RecognizeAsync(imageBytes, mode, ct);
         }
 
         if (provider == "windows")
         {
+            LastExecutedLabel = "Windows 自带";
             Logger.Info("OcrRouter", "使用 Windows 原生离线 OCR");
-            return _windows.RecognizeAsync(imageBytes, mode, ct);
+            return await _windows.RecognizeAsync(imageBytes, mode, ct);
         }
 
         if (provider == "baidu")
         {
-            return RecognizeBaiduWithSpatialFusionAsync(imageBytes, mode, ct);
+            return await RecognizeBaiduWithSpatialFusionAsync(imageBytes, mode, ct);
         }
 
         // auto 智能策略：
-        // 1) 证件/银行卡/发票等结构化模式且配置了百度密钥 → 走百度云端提取字段；
-        // 2) 通用文本且已下载 PP-OCRv6 → 优先本地毫秒级高精度离线识别（零费用、更低延迟）；
-        // 3) 否则有百度密钥走百度，无密钥兜底 Windows 原生离线 OCR。
         if (mode.IsStructured && _settings.HasOcrCredentials)
         {
+            LastExecutedLabel = $"百度 {mode.DisplayName}";
             Logger.Info("OcrRouter", $"结构化模式 ({mode.DisplayName})，走百度云端 OCR");
-            return _baidu.RecognizeAsync(imageBytes, mode, ct);
+            return await _baidu.RecognizeAsync(imageBytes, mode, ct);
         }
 
         if (_rapid.IsCurrentTierReady)
         {
-            Logger.Info("OcrRouter", "自动模式：检测到本地 PP-OCRv6 已就绪，优先本地离线识别");
-            return _rapid.RecognizeAsync(imageBytes, mode, ct);
+            LastExecutedLabel = $"本地 {tierName}";
+            Logger.Info("OcrRouter", $"自动模式：本地离线已就绪，使用 tier={_settings.OfflineOcrTier} ({tierName})");
+            return await _rapid.RecognizeAsync(imageBytes, mode, ct);
         }
 
         if (_settings.HasOcrCredentials)
-            return RecognizeBaiduWithSpatialFusionAsync(imageBytes, mode, ct);
+            return await RecognizeBaiduWithSpatialFusionAsync(imageBytes, mode, ct);
 
-        Logger.Info("OcrRouter", "自动模式：未配置百度密钥且未下载 PP-OCRv6，降级为 Windows 原生离线 OCR");
-        return _windows.RecognizeAsync(imageBytes, mode, ct);
+        LastExecutedLabel = "Windows 自带";
+        Logger.Info("OcrRouter", "自动模式：未配置百度密钥且未下载离线模型，降级为 Windows 原生离线 OCR");
+        return await _windows.RecognizeAsync(imageBytes, mode, ct);
     }
 
     /// <summary>
@@ -103,7 +111,10 @@ public sealed class OcrEngineRouter : IOcrEngine
             && _rapid.IsCurrentTierReady;
 
         if (!canFuse)
+        {
+            LastExecutedLabel = $"百度 {mode.DisplayName}";
             return await _baidu.RecognizeAsync(imageBytes, mode, ct);
+        }
 
         Logger.Info("OcrRouter", $"百度 {mode.ApiPath} 启动「在线精度 × 离线空间」并行融合排版");
         var baiduTask = _baidu.RecognizeDetailedAsync(imageBytes, mode, ct);
@@ -118,11 +129,13 @@ public sealed class OcrEngineRouter : IOcrEngine
             string? fused = HybridSpatialLayoutAligner.AlignAndFormat(baiduResult.UnlocatedWords, localBoxes);
             if (!string.IsNullOrEmpty(fused))
             {
+                LastExecutedLabel = $"百度 {mode.DisplayName} + 离线排版";
                 Logger.Info("OcrRouter", $"在线×离线空间融合成功：云端词={baiduResult.UnlocatedWords.Count}，本地框={localBoxes.Count}");
                 return fused;
             }
         }
 
+        LastExecutedLabel = $"百度 {mode.DisplayName}";
         return baiduResult.FormattedText;
     }
 

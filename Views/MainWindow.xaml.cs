@@ -378,7 +378,8 @@ namespace OcrTranslator.Views
                 var cts = new CancellationTokenSource();
                 _ocrCts = cts;
                 Vm.IsRecognizing = true;
-                Vm.OcrStatusText = $"正在识别（{mode.DisplayName}）…";
+                string activeSubText = (ModeComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? mode.DisplayName;
+                Vm.OcrStatusText = $"正在识别（{activeSubText}）…";
 
                 string? recognizedForTranslate = null;
                 try
@@ -388,9 +389,10 @@ namespace OcrTranslator.Views
                     sw.Stop();
                     if (cts.IsCancellationRequested) return;
 
-                    Logger.Info("MainWindow", $"OCR完成, 长度={ocrResult?.Length ?? 0}, 耗时={sw.ElapsedMilliseconds}ms");
+                    string executedTag = (_ocrEngine as OcrEngineRouter)?.LastExecutedLabel ?? activeSubText;
+                    Logger.Info("MainWindow", $"OCR完成 [{executedTag}], 长度={ocrResult?.Length ?? 0}, 耗时={sw.ElapsedMilliseconds}ms");
                     Vm.OriginalText = ocrResult ?? string.Empty;
-                    Vm.OcrElapsed = $"{sw.ElapsedMilliseconds} ms";
+                    Vm.OcrElapsed = $"{executedTag} · {sw.ElapsedMilliseconds} ms";
 
                     if (string.IsNullOrEmpty(ocrResult))
                         ShowInfo(InfoBarSeverity.Warning, "未检测到有效字符");
@@ -582,17 +584,35 @@ namespace OcrTranslator.Views
             if (_isSyncingEngineUi || ModeComboBox?.SelectedItem is not ComboBoxItem item || item.Tag is not EngineSubOption opt)
                 return;
 
-            if (!string.IsNullOrEmpty(opt.OfflineTier) && _settings.OfflineOcrTier != opt.OfflineTier)
-            {
-                _settings.OfflineOcrTier = opt.OfflineTier;
-                _rapidOcr.ResetSession();
-            }
-
             string provider = _settings.OcrProvider;
-            if (provider == "baidu" || opt.OfflineTier == null)
+            if (provider is "rapid" or "auto")
+            {
+                if (!string.IsNullOrEmpty(opt.OfflineTier))
+                {
+                    // 选中离线通用模型档位：同步 OfflineOcrTier 并将离线子模式复位为 general，防止残留表格模式
+                    _settings.OfflineSubMode = "general";
+                    if (_settings.OfflineOcrTier != opt.OfflineTier)
+                    {
+                        _settings.OfflineOcrTier = opt.OfflineTier;
+                        _rapidOcr.ResetSession();
+                        Logger.Info("MainWindow", $"首页切换离线模型档位 -> {opt.OfflineTier}");
+                    }
+                }
+                else
+                {
+                    _settings.OfflineSubMode = opt.Mode.ApiPath;
+                    if (provider == "auto" && opt.Mode.IsStructured)
+                        _settings.DefaultOcrMode = opt.Mode.DisplayName;
+                    Logger.Info("MainWindow", $"首页切换离线/智能子模式 -> {opt.Mode.DisplayName}");
+                }
+            }
+            else if (provider == "baidu")
             {
                 if (_settings.DefaultOcrMode != opt.Mode.DisplayName)
+                {
                     _settings.DefaultOcrMode = opt.Mode.DisplayName;
+                    Logger.Info("MainWindow", $"首页切换百度模式 -> {opt.Mode.DisplayName} ({opt.Mode.ApiPath})");
+                }
             }
 
             UpdateEngineStatusFooter();
@@ -634,12 +654,12 @@ namespace OcrTranslator.Views
                     ModeComboBox.Items.Add(new ComboBoxItem { Content = "公式/排版 (视觉模型)", Tag = new EngineSubOption(OcrModes.ByDisplayName("公式/排版 (视觉模型)")) });
 
                 string curTier = _settings.OfflineOcrTier;
-                string curMode = _settings.DefaultOcrMode;
+                string curSub = _settings.OfflineSubMode;
                 int sel = 0;
-                if (curMode is "离线表格 (Markdown)" or "离线表格 (粘Excel)" or "公式/排版 (视觉模型)")
+                if (curSub is "offline_table_md" or "offline_table_tsv" or "vision_markdown")
                 {
                     for (int i = 0; i < ModeComboBox.Items.Count; i++)
-                        if (((ModeComboBox.Items[i] as ComboBoxItem)?.Tag as EngineSubOption)?.Mode.DisplayName == curMode)
+                        if (((ModeComboBox.Items[i] as ComboBoxItem)?.Tag as EngineSubOption)?.Mode.ApiPath == curSub)
                         { sel = i; break; }
                 }
                 else
@@ -661,29 +681,22 @@ namespace OcrTranslator.Views
                     if (!_settings.IsModeShown(m.DisplayName)) continue;
                     string label = m.ApiPath switch
                     {
-                        "general" => "通用-含位置 · 同行排版",
-                        "accurate" => "高精-含位置 · 同行排版",
-                        "general_basic" => "通用-标准 · 5万次 (在线+离线排版)",
-                        "accurate_basic" => "高精-标准 · 500次 (在线+离线排版)",
+                        "general" => "通用-含位置 (500次/天)",
+                        "accurate" => "高精-含位置 (50次/天)",
+                        "general_basic" => "通用-标准 (5万次/天)",
+                        "accurate_basic" => "高精-标准 (500次/天)",
                         _ => m.DisplayName,
                     };
                     ModeComboBox.Items.Add(new ComboBoxItem { Content = label, Tag = new EngineSubOption(m) });
                 }
 
+                // 严格尊重用户当前选择的百度模式，不再静默篡改
                 string curMode = _settings.DefaultOcrMode;
                 int sel = 0;
                 for (int i = 0; i < ModeComboBox.Items.Count; i++)
                 {
                     var opt = (ModeComboBox.Items[i] as ComboBoxItem)?.Tag as EngineSubOption;
                     if (opt != null && opt.Mode.DisplayName == curMode) { sel = i; break; }
-                }
-                // 兼容旧配置：若默认模式曾是无坐标的通用/高精-标准，切到百度时优先用含位置同行排版
-                if (curMode is "通用-标准" or "高精-标准")
-                {
-                    string preferApi = curMode == "高精-标准" ? "accurate" : "general";
-                    for (int i = 0; i < ModeComboBox.Items.Count; i++)
-                        if (((ModeComboBox.Items[i] as ComboBoxItem)?.Tag as EngineSubOption)?.Mode.ApiPath == preferApi)
-                        { sel = i; break; }
                 }
                 if (ModeComboBox.Items.Count > 0) ModeComboBox.SelectedIndex = sel;
                 return;
@@ -810,12 +823,13 @@ namespace OcrTranslator.Views
         private void UpdateEngineStatusFooter()
         {
             if (EngineStatusText == null) return;
+            string curSub = (ModeComboBox?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
             string ocrDesc = _settings.OcrProvider switch
             {
-                "rapid" => $"本地离线 ({OfflineModelManager.GetDisplayName(_settings.OfflineOcrTier)})",
-                "baidu" => "百度云端 OCR",
+                "rapid" => $"本地离线 · {curSub}",
+                "baidu" => $"在线百度 · {curSub}",
                 "windows" => "Windows 系统离线",
-                _ => $"智能路由 ({OfflineModelManager.GetDisplayName(_settings.OfflineOcrTier)} + 百度)",
+                _ => $"智能路由 · {curSub}",
             };
             string transDesc = _settings.TranslateProvider switch
             {

@@ -60,8 +60,9 @@ public sealed class SettingsService
     public bool IsFontShown(string fontName) => AppSettings.GetBool($"ShowFont_{fontName}", true);
     public void SetFontShown(string fontName, bool shown) => AppSettings.Set($"ShowFont_{fontName}", shown);
 
-    // ── 默认 OCR 识别模式（含位置接口与本地离线共用 OcrLayoutFormatter 同行排版逻辑） ──
+    // ── 默认 OCR 识别模式（百度云端专用）与本地离线子模式解耦，避免切换引擎时互相覆盖 ──
     public string DefaultOcrMode { get => AppSettings.GetString("DefaultOcrMode", "通用-含位置") ?? "通用-含位置"; set => AppSettings.Set("DefaultOcrMode", value); }
+    public string OfflineSubMode { get => AppSettings.GetString("OfflineSubMode", "general") ?? "general"; set => AppSettings.Set("OfflineSubMode", value); }
 
     // ── 双栏字体持久化（默认鸿蒙黑体，清晰饱满；未安装时自动兜底 MiSans / Noto Sans SC / 雅黑） ──
     public string OriginalFont { get => AppSettings.GetString("OriginalFont", "HarmonyOS Sans SC") ?? "HarmonyOS Sans SC"; set => AppSettings.Set("OriginalFont", value); }
