@@ -585,13 +585,25 @@ namespace OcrTranslator.Views
                 }
                 else
                 {
-                    // 智能路由 / 百度云端：展示用户在设置页勾选的完整模式列表
+                    // 智能路由 / 百度云端：展示用户在设置页勾选的模式；百度云端优先默认选中「通用-含位置」以保持表格同行排版
                     foreach (var m in OcrModes.All)
                     {
                         if (_settings.IsModeShown(m.DisplayName))
-                            ModeComboBox.Items.Add(new ComboBoxItem { Content = m.DisplayName, Tag = m });
+                        {
+                            string label = m.ApiPath switch
+                            {
+                                "general" => "通用-含位置 (同行排版)",
+                                "accurate" => "高精-含位置 (同行排版)",
+                                _ => m.DisplayName,
+                            };
+                            ModeComboBox.Items.Add(new ComboBoxItem { Content = label, Tag = m });
+                        }
                     }
-                    SelectModeByApiPathOrDefault(prevApiPath, _settings.DefaultOcrMode);
+                    string? preferredApi = prevApiPath;
+                    if (string.IsNullOrEmpty(preferredApi) && provider == "baidu"
+                        && _settings.DefaultOcrMode is "通用-标准" or "高精-标准")
+                        preferredApi = "general";
+                    SelectModeByApiPathOrDefault(preferredApi, _settings.DefaultOcrMode);
                     ModeComboBox.Visibility = ModeComboBox.Items.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
                 }
             }

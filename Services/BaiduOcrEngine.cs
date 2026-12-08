@@ -43,6 +43,9 @@ public sealed class BaiduOcrEngine : IOcrEngine
             };
             if (mode.Category == OcrCategory.IdCard)
                 parameters.Add(new KeyValuePair<string, string>("id_card_side", "front"));
+            // 无坐标基础接口开启段落合并，减少长文/句子被强行逐行拆断
+            if (mode.ApiPath is "general_basic" or "accurate_basic")
+                parameters.Add(new KeyValuePair<string, string>("paragraph", "true"));
 
             using var content = new FormUrlEncodedContent(parameters);
             var client = _httpFactory.CreateClient("baidu-ocr");
@@ -101,20 +104,63 @@ public sealed class BaiduOcrEngine : IOcrEngine
 
         // 分支 3：长文/通用排版（words_result 是 array）
         var linesData = new List<OcrLayoutFormatter.TextBoxLine>();
+        bool hasLocation = false;
         foreach (var item in wordsResult.EnumerateArray())
         {
             string words = item.TryGetProperty("words", out var w) ? w.GetString() ?? "" : "";
             if (item.TryGetProperty("location", out var loc))
+            {
+                hasLocation = true;
                 linesData.Add(new OcrLayoutFormatter.TextBoxLine(
                     words,
                     loc.GetProperty("top").GetInt32(),
                     loc.GetProperty("left").GetInt32(),
                     loc.GetProperty("height").GetInt32(),
                     loc.TryGetProperty("width", out var widthProp) ? widthProp.GetInt32() : 0));
+            }
             else
+            {
                 linesData.Add(new OcrLayoutFormatter.TextBoxLine(words, 0, 0, 0, 0));
+            }
+        }
+
+        if (hasLocation)
+            return OcrLayoutFormatter.Format(linesData);
+
+        // 无坐标基础接口若返回了 paragraphs_result，则按百度段落归并，避免同一段被硬拆成多行
+        if (root.TryGetProperty("paragraphs_result", out var paragraphs) && paragraphs.ValueKind == JsonValueKind.Array)
+        {
+            string merged = MergeParagraphs(linesData, paragraphs);
+            if (!string.IsNullOrEmpty(merged)) return merged;
         }
 
         return OcrLayoutFormatter.Format(linesData);
+    }
+
+    private static string MergeParagraphs(List<OcrLayoutFormatter.TextBoxLine> lines, JsonElement paragraphs)
+    {
+        var paraTexts = new List<string>();
+        foreach (var p in paragraphs.EnumerateArray())
+        {
+            if (!p.TryGetProperty("words_result_idx", out var idxArr) || idxArr.ValueKind != JsonValueKind.Array)
+                continue;
+            var sb = new System.Text.StringBuilder();
+            foreach (var idxEl in idxArr.EnumerateArray())
+            {
+                if (idxEl.ValueKind != JsonValueKind.Number) continue;
+                int idx = idxEl.GetInt32();
+                if (idx < 0 || idx >= lines.Count) continue;
+                string seg = lines[idx].Text;
+                if (string.IsNullOrEmpty(seg)) continue;
+                if (sb.Length > 0 && !char.IsWhiteSpace(sb[^1]) && !char.IsWhiteSpace(seg[0]))
+                {
+                    bool bothCjk = sb[^1] >= 0x4E00 && sb[^1] <= 0x9FFF && seg[0] >= 0x4E00 && seg[0] <= 0x9FFF;
+                    if (!bothCjk) sb.Append(' ');
+                }
+                sb.Append(seg);
+            }
+            if (sb.Length > 0) paraTexts.Add(sb.ToString());
+        }
+        return string.Join("\n", paraTexts);
     }
 }

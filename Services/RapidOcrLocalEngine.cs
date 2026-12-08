@@ -207,19 +207,22 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
         var dst = new SKBitmap(dw, dh, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(dst);
 
-        // 四边独立中位色填充：灰底表头上方延展灰底、白底主体下方延展白底，避免在表头紧邻处制造人工边缘线
+        // 四边按行段无缝延展背景色：避免灰底表头左侧被白底截断出竖向色差缝（修复左上角「序号」掉「序」）
         var topBg = SampleHorizontalEdgeMedian(src, 0);
         var bottomBg = SampleHorizontalEdgeMedian(src, Math.Max(0, src.Height - 1));
         var leftBg = SampleVerticalEdgeMedian(src, 0);
         var rightBg = SampleVerticalEdgeMedian(src, Math.Max(0, src.Width - 1));
 
         canvas.Clear(bottomBg);
-        using (var p = new SKPaint { Color = topBg })
-            canvas.DrawRect(0, 0, dw, padY + Math.Min(sh, 4), p);
         using (var p = new SKPaint { Color = leftBg })
             canvas.DrawRect(0, padY, padX, sh, p);
         using (var p = new SKPaint { Color = rightBg })
             canvas.DrawRect(padX + sw, padY, padX, sh, p);
+        // 若顶部 1~40px 为独立表头底色，将其延展至左右外缘，彻底消除表头首字左侧的色阶边界
+        int headerBand = Math.Min(sh, (int)Math.Round(44 * scale));
+        bool hasDistinctHeader = Math.Abs(topBg.Red - bottomBg.Red) + Math.Abs(topBg.Green - bottomBg.Green) + Math.Abs(topBg.Blue - bottomBg.Blue) >= 12;
+        using (var p = new SKPaint { Color = topBg })
+            canvas.DrawRect(0, 0, dw, padY + (hasDistinctHeader ? headerBand : Math.Min(sh, 4)), p);
 
         using var img = SKImage.FromBitmap(src);
         var sampling = scale > 1.0f
