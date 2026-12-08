@@ -93,32 +93,42 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
         if (bitmap == null)
             throw new Exception("无法解码选区图片字节");
 
+        // 小图/窄选区自适应无振铃双线性放大 + 背景色边缘缓冲，避免 DBNet 在紧贴边缘或极窄长条上截断尾部/漏识别
+        using var workBitmap = PreprocessForDetection(bitmap, out float scale, out int padX, out int padY);
+
         RapidOcrOptions options;
         if (_loadedTier == OfflineModelManager.TierV6Small || _loadedTier == OfflineModelManager.TierV6Tiny)
         {
-            int longSide = Math.Max(bitmap.Width, bitmap.Height);
+            int longSide = Math.Max(workBitmap.Width, workBitmap.Height);
             bool isLargeDense = longSide > 1400;
             options = RapidOcrOptions.PPOCRv6 with
             {
                 DoAngle = false,
                 MostAngle = false,
+                Padding = 0,
                 LimitSideLen = isLargeDense ? 736 : 512,
-                MaxSideLen = isLargeDense ? 1600 : 1024,
+                MaxSideLen = isLargeDense ? 2176 : 1280,
             };
         }
         else
         {
-            // PP-OCRv5 Mobile 最优截图参数（实测 3 行图 ~114ms，整窗 ~330ms，精度 100%）
+            // PP-OCRv5 Mobile：小图/窄长条不压缩长边，常规大选区限制在 1440 以兼顾速度与精度
+            int preLong = Math.Max(workBitmap.Width, workBitmap.Height);
+            int origMin = Math.Max(1, Math.Min(bitmap.Width, bitmap.Height));
+            int origMax = Math.Max(bitmap.Width, bitmap.Height);
+            bool isNarrowOrSmall = scale > 1.0f || origMax >= origMin * 6;
             options = RapidOcrOptions.Default with
             {
                 DoAngle = false,
                 MostAngle = false,
-                Padding = 16,
+                Padding = 0,
+                ImgResize = isNarrowOrSmall ? Math.Clamp(preLong, 1024, 2176) : 1440,
+                WidthHeightRatio = -1,
             };
         }
 
         StatusChanged?.Invoke($"本地 {OfflineModelManager.GetDisplayName(_loadedTier)} 识别中…");
-        OcrResult result = await ocr.DetectAsync(bitmap, options, progress: null, cancellationToken: ct);
+        OcrResult result = await ocr.DetectAsync(workBitmap, options, progress: null, cancellationToken: ct);
         if (result == null || result.TextBlocks == null || result.TextBlocks.Length == 0)
             return Array.Empty<TableMarkdownBuilder.OcrTextBox>();
 
@@ -131,10 +141,11 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             var pts = block.BoxPoints;
             if (pts != null && pts.Length >= 4)
             {
-                float x1 = pts.Min(p => p.X);
-                float y1 = pts.Min(p => p.Y);
-                float x2 = pts.Max(p => p.X);
-                float y2 = pts.Max(p => p.Y);
+                // 将预处理坐标系映射回原图物理像素坐标，确保排版算法与离线表格对齐精确一致
+                float x1 = Math.Clamp((pts.Min(p => p.X) - padX) / scale, 0, bitmap.Width);
+                float y1 = Math.Clamp((pts.Min(p => p.Y) - padY) / scale, 0, bitmap.Height);
+                float x2 = Math.Clamp((pts.Max(p => p.X) - padX) / scale, 0, bitmap.Width);
+                float y2 = Math.Clamp((pts.Max(p => p.Y) - padY) / scale, 0, bitmap.Height);
                 blocks.Add(new TableMarkdownBuilder.OcrTextBox(text, new TableMarkdownBuilder.RectF(x1, y1, x2, y2)));
             }
             else
@@ -143,6 +154,75 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             }
         }
         return blocks;
+    }
+
+    /// <summary>
+    /// 检测前自适应预处理：
+    /// 1. 窄小选区（短边 &lt; 64px，或高宽比 &gt;= 4 且短边 &lt; 120px）用双线性放大至清晰字高（无 Cubic 振铃伪影）；
+    /// 2. 四周补充 48px 原图边缘中位背景色（深浅模式均无突兀白边），极端长条额外补足垂直/水平上下文，防止 DBNet 漏检尾部。
+    /// </summary>
+    private static SKBitmap PreprocessForDetection(SKBitmap src, out float scale, out int padX, out int padY)
+    {
+        int minSide = Math.Min(src.Width, src.Height);
+        int maxSide = Math.Max(src.Width, src.Height);
+        float aspect = (float)maxSide / Math.Max(1, minSide);
+
+        if (minSide < 64)
+            scale = Math.Clamp(96f / Math.Max(1, minSide), 1.5f, 2.0f);
+        else if (minSide < 120 && aspect >= 4f)
+            scale = 1.5f;
+        else
+            scale = 1.0f;
+
+        const float maxScaledLongSide = 2048f;
+        if (maxSide * scale > maxScaledLongSide)
+            scale = Math.Max(1.0f, maxScaledLongSide / maxSide);
+
+        int sw = Math.Max(1, (int)Math.Round(src.Width * scale));
+        int sh = Math.Max(1, (int)Math.Round(src.Height * scale));
+
+        padX = 48;
+        padY = 48;
+        if (sw > sh * 10)
+        {
+            int targetH = Math.Min(224, Math.Max(sh + padY * 2, sw / 10));
+            padY = Math.Max(padY, (targetH - sh) / 2);
+        }
+        else if (sh > sw * 10)
+        {
+            int targetW = Math.Min(224, Math.Max(sw + padX * 2, sh / 10));
+            padX = Math.Max(padX, (targetW - sw) / 2);
+        }
+
+        var dst = new SKBitmap(sw + padX * 2, sh + padY * 2, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(dst);
+        canvas.Clear(SampleEdgeBackground(src));
+        using var img = SKImage.FromBitmap(src);
+        var sampling = scale > 1.0f
+            ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None)
+            : SKSamplingOptions.Default;
+        canvas.DrawImage(img, new SKRect(padX, padY, padX + sw, padY + sh), sampling);
+        return dst;
+    }
+
+    private static SKColor SampleEdgeBackground(SKBitmap src)
+    {
+        int w = src.Width, h = src.Height;
+        var samples = new SKColor[12];
+        int idx = 0;
+        int[] xs = [0, w / 4, w / 2, (w * 3) / 4, Math.Max(0, w - 1)];
+        foreach (int x in xs)
+        {
+            samples[idx++] = src.GetPixel(x, 0);
+            samples[idx++] = src.GetPixel(x, Math.Max(0, h - 1));
+        }
+        samples[idx++] = src.GetPixel(0, h / 2);
+        samples[idx++] = src.GetPixel(Math.Max(0, w - 1), h / 2);
+
+        Array.Sort(samples, (a, b) =>
+            (a.Red * 299 + a.Green * 587 + a.Blue * 114).CompareTo(b.Red * 299 + b.Green * 587 + b.Blue * 114));
+        var med = samples[samples.Length / 2];
+        return new SKColor(med.Red, med.Green, med.Blue, 255);
     }
 
     private async Task<RapidOcr> GetOrInitEngineAsync(CancellationToken ct)

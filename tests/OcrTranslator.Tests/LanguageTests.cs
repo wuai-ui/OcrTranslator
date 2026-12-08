@@ -254,6 +254,30 @@ public class GoogleFreeTranslatorParseTests
         Assert.Equal("zh-CN", GoogleFreeTranslator.NormalizeTargetLang("zh"));
         Assert.Equal("en", GoogleFreeTranslator.NormalizeTargetLang("en"));
     }
+
+    [Fact]
+    public void DetermineSourceLang_ExplicitForMixedCnEn_AutoForOthers()
+    {
+        string mixed = "API密钥\n添加 your Google AI Studio key";
+        Assert.Equal("en", GoogleFreeTranslator.DetermineSourceLang(mixed, "zh-CN"));
+        Assert.Equal("zh-CN", GoogleFreeTranslator.DetermineSourceLang(mixed, "en"));
+        Assert.Equal("auto", GoogleFreeTranslator.DetermineSourceLang("Hello world", "zh-CN"));
+        Assert.Equal("auto", GoogleFreeTranslator.DetermineSourceLang("設定を開く Google", "zh-CN"));
+    }
+
+    [Fact]
+    public void ParseWithSource_ExtractsDetectedSrcAndSameLanguageCheck()
+    {
+        string atJson = "{\"sentences\":[{\"trans\":\"API密钥\"}],\"src\":\"zh-CN\"}";
+        Assert.Equal("API密钥", GoogleFreeTranslator.ParseAtJsonWithSource(atJson, out string src1));
+        Assert.Equal("zh-CN", src1);
+        Assert.True(GoogleFreeTranslator.IsSameLanguage(src1, "zh-CN"));
+        Assert.False(GoogleFreeTranslator.IsSameLanguage("en", "zh-CN"));
+
+        string c5Json = "[[\"Hello\",\"zh-CN\"]]";
+        Assert.Equal("Hello", GoogleFreeTranslator.ParseClients5JsonWithSource(c5Json, out string src2));
+        Assert.Equal("zh-CN", src2);
+    }
 }
 
 public class TableMarkdownBuilderTests
