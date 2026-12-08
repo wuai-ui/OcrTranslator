@@ -126,10 +126,10 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
                 Padding = 0,
                 ImgResize = isNarrowOrSmall ? Math.Clamp(preLong, 1024, 2176) : Math.Clamp(preLong, 1024, 1600),
                 WidthHeightRatio = -1,
-                BoxThresh = 0.25f,
-                BoxScoreThresh = 0.35f,
+                BoxThresh = 0.22f,
+                BoxScoreThresh = 0.30f,
                 UnClipRatio = 1.65f,
-                TextScore = 0.35f,
+                TextScore = 0.30f,
                 RecMaxDegreeOfParallelism = recParallelism,
             };
         }
@@ -165,8 +165,9 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
 
     /// <summary>
     /// 检测前自适应预处理：
-    /// 1. 窄小选区（短边 &lt; 64px，或高宽比 &gt;= 4 且短边 &lt; 120px）用双线性放大至清晰字高（无 Cubic 振铃伪影）；
-    /// 2. 四周补充 48px 原图边缘中位背景色（深浅模式均无突兀白边），极端长条额外补足垂直/水平上下文，防止 DBNet 漏检尾部。
+    /// 1. 窄小选区及 1280px 以内的常规桌面/表格截图按双线性无振铃放大（1.5x~2.0x），把 12px 小字提升至最佳识别高度；
+    /// 2. 四边分别采样边缘中位背景色无缝延展 48px 缓冲（灰底表头上方延展灰色、白底正文下方延展白色、暗色模式延展深色），
+    ///    消除边缘色差跳变导致的表头漏检（如左上角「序号」/「姓名」）与极端长条尾部截断。
     /// </summary>
     private static SKBitmap PreprocessForDetection(SKBitmap src, out float scale, out int padX, out int padY)
     {
@@ -176,7 +177,7 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
 
         if (minSide < 64)
             scale = Math.Clamp(96f / Math.Max(1, minSide), 1.5f, 2.0f);
-        else if ((minSide < 480 && maxSide <= 1200) || (minSide < 120 && aspect >= 4f))
+        else if (maxSide <= 1280 || (minSide < 120 && aspect >= 4f))
             scale = 1.5f;
         else
             scale = 1.0f;
@@ -201,9 +202,25 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             padX = Math.Max(padX, (targetW - sw) / 2);
         }
 
-        var dst = new SKBitmap(sw + padX * 2, sh + padY * 2, SKColorType.Bgra8888, SKAlphaType.Premul);
+        int dw = sw + padX * 2;
+        int dh = sh + padY * 2;
+        var dst = new SKBitmap(dw, dh, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(dst);
-        canvas.Clear(SampleEdgeBackground(src));
+
+        // 四边独立中位色填充：灰底表头上方延展灰底、白底主体下方延展白底，避免在表头紧邻处制造人工边缘线
+        var topBg = SampleHorizontalEdgeMedian(src, 0);
+        var bottomBg = SampleHorizontalEdgeMedian(src, Math.Max(0, src.Height - 1));
+        var leftBg = SampleVerticalEdgeMedian(src, 0);
+        var rightBg = SampleVerticalEdgeMedian(src, Math.Max(0, src.Width - 1));
+
+        canvas.Clear(bottomBg);
+        using (var p = new SKPaint { Color = topBg })
+            canvas.DrawRect(0, 0, dw, padY + Math.Min(sh, 4), p);
+        using (var p = new SKPaint { Color = leftBg })
+            canvas.DrawRect(0, padY, padX, sh, p);
+        using (var p = new SKPaint { Color = rightBg })
+            canvas.DrawRect(padX + sw, padY, padX, sh, p);
+
         using var img = SKImage.FromBitmap(src);
         var sampling = scale > 1.0f
             ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None)
@@ -212,20 +229,26 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
         return dst;
     }
 
-    private static SKColor SampleEdgeBackground(SKBitmap src)
+    private static SKColor SampleHorizontalEdgeMedian(SKBitmap src, int y)
     {
-        int w = src.Width, h = src.Height;
-        var samples = new SKColor[12];
-        int idx = 0;
-        int[] xs = [0, w / 4, w / 2, (w * 3) / 4, Math.Max(0, w - 1)];
-        foreach (int x in xs)
-        {
-            samples[idx++] = src.GetPixel(x, 0);
-            samples[idx++] = src.GetPixel(x, Math.Max(0, h - 1));
-        }
-        samples[idx++] = src.GetPixel(0, h / 2);
-        samples[idx++] = src.GetPixel(Math.Max(0, w - 1), h / 2);
+        int w = src.Width;
+        var samples = new SKColor[7];
+        for (int i = 0; i < samples.Length; i++)
+            samples[i] = src.GetPixel(Math.Clamp((int)((w - 1) * (i / 6.0)), 0, Math.Max(0, w - 1)), y);
+        return PickLuminanceMedian(samples);
+    }
 
+    private static SKColor SampleVerticalEdgeMedian(SKBitmap src, int x)
+    {
+        int h = src.Height;
+        var samples = new SKColor[7];
+        for (int i = 0; i < samples.Length; i++)
+            samples[i] = src.GetPixel(x, Math.Clamp((int)((h - 1) * (i / 6.0)), 0, Math.Max(0, h - 1)));
+        return PickLuminanceMedian(samples);
+    }
+
+    private static SKColor PickLuminanceMedian(SKColor[] samples)
+    {
         Array.Sort(samples, (a, b) =>
             (a.Red * 299 + a.Green * 587 + a.Blue * 114).CompareTo(b.Red * 299 + b.Green * 587 + b.Blue * 114));
         var med = samples[samples.Length / 2];
