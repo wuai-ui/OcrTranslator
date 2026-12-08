@@ -25,7 +25,13 @@ public sealed class BaiduOcrEngine : IOcrEngine
         _httpFactory = httpFactory;
     }
 
+    public sealed record BaiduRecognizeOutput(string FormattedText, IReadOnlyList<string>? UnlocatedWords);
+
     public async Task<string> RecognizeAsync(byte[] imageBytes, OcrMode mode, CancellationToken ct = default)
+        => (await RecognizeDetailedAsync(imageBytes, mode, ct)).FormattedText;
+
+    /// <summary>执行百度 OCR 并返回结果；若命中无坐标基础接口（如 general_basic），同时返回原始词序列供离线空间融合排版。</summary>
+    public async Task<BaiduRecognizeOutput> RecognizeDetailedAsync(byte[] imageBytes, OcrMode mode, CancellationToken ct = default)
     {
         // 大截图智能压缩为高质量 JPEG，在零精度损失下将上传载荷降低 60%~85%
         byte[] payloadBytes = OcrImageOptimizer.OptimizeForUpload(imageBytes);
@@ -83,13 +89,13 @@ public sealed class BaiduOcrEngine : IOcrEngine
                 throw new Exception($"百度API拒绝 ({errCode}): {errMsg}");
             }
 
-            return ParseResult(doc.RootElement, mode);
+            return ParseResultDetailed(doc.RootElement, mode);
         }
 
         throw new Exception("百度 OCR 鉴权重试失败");
     }
 
-    private static string ParseResult(JsonElement root, OcrMode mode)
+    private static BaiduRecognizeOutput ParseResultDetailed(JsonElement root, OcrMode mode)
     {
         // 分支 1：结构化银行卡
         if (mode.Category == OcrCategory.BankCard)
@@ -98,21 +104,21 @@ public sealed class BaiduOcrEngine : IOcrEngine
             {
                 string bankName = res.TryGetProperty("bank_name", out var bn) ? bn.GetString() ?? "未知银行" : "未知银行";
                 string cardNum = res.TryGetProperty("bank_card_number", out var cn) ? cn.GetString() ?? "未识别卡号" : "未识别卡号";
-                return $"[银行卡信息]\n银行: {bankName}\n卡号: {cardNum}";
+                return new BaiduRecognizeOutput($"[银行卡信息]\n银行: {bankName}\n卡号: {cardNum}", null);
             }
-            return "未提取到有效银行卡数据";
+            return new BaiduRecognizeOutput("未提取到有效银行卡数据", null);
         }
 
         // 分支 2：结构化证件/票据（words_result 是 object → 键值对输出）
         if (!root.TryGetProperty("words_result", out var wordsResult))
-            return "识别结果为空";
+            return new BaiduRecognizeOutput("识别结果为空", null);
 
         if (wordsResult.ValueKind == JsonValueKind.Object)
         {
             var lines = new List<string>();
             foreach (var prop in wordsResult.EnumerateObject())
                 if (prop.Value.TryGetProperty("words", out var wordsVal)) lines.Add($"{prop.Name}: {wordsVal.GetString()}");
-            return lines.Any() ? string.Join("\n", lines) : "未提取到有效数据";
+            return new BaiduRecognizeOutput(lines.Any() ? string.Join("\n", lines) : "未提取到有效数据", null);
         }
 
         // 分支 3：长文/通用排版（words_result 是 array）
@@ -138,16 +144,18 @@ public sealed class BaiduOcrEngine : IOcrEngine
         }
 
         if (hasLocation)
-            return OcrLayoutFormatter.Format(linesData);
+            return new BaiduRecognizeOutput(OcrLayoutFormatter.Format(linesData), null);
 
-        // 无坐标基础接口若返回了 paragraphs_result，则按百度段落归并，避免同一段被硬拆成多行
+        var rawWords = linesData.Select(x => x.Text).ToList();
+
+        // 无坐标基础接口若返回了 paragraphs_result，则按百度段落归并作为兜底文本
         if (root.TryGetProperty("paragraphs_result", out var paragraphs) && paragraphs.ValueKind == JsonValueKind.Array)
         {
             string merged = MergeParagraphs(linesData, paragraphs);
-            if (!string.IsNullOrEmpty(merged)) return merged;
+            if (!string.IsNullOrEmpty(merged)) return new BaiduRecognizeOutput(merged, rawWords);
         }
 
-        return OcrLayoutFormatter.Format(linesData);
+        return new BaiduRecognizeOutput(OcrLayoutFormatter.Format(linesData), rawWords);
     }
 
     private static string MergeParagraphs(List<OcrLayoutFormatter.TextBoxLine> lines, JsonElement paragraphs)

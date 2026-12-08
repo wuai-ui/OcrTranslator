@@ -64,7 +64,7 @@ public sealed class OcrEngineRouter : IOcrEngine
 
         if (provider == "baidu")
         {
-            return _baidu.RecognizeAsync(imageBytes, mode, ct);
+            return RecognizeBaiduWithSpatialFusionAsync(imageBytes, mode, ct);
         }
 
         // auto 智能策略：
@@ -84,9 +84,59 @@ public sealed class OcrEngineRouter : IOcrEngine
         }
 
         if (_settings.HasOcrCredentials)
-            return _baidu.RecognizeAsync(imageBytes, mode, ct);
+            return RecognizeBaiduWithSpatialFusionAsync(imageBytes, mode, ct);
 
         Logger.Info("OcrRouter", "自动模式：未配置百度密钥且未下载 PP-OCRv6，降级为 Windows 原生离线 OCR");
         return _windows.RecognizeAsync(imageBytes, mode, ct);
+    }
+
+    /// <summary>
+    /// 在线精度 × 离线空间并行融合：
+    /// 若调用百度无坐标基础接口（general_basic / accurate_basic / webimage / handwriting / numbers）且本地离线引擎已就绪，
+    /// 并发执行百度云端识别与本地 2D 框检测（几乎零额外延迟），把百度高精度文本对齐回本地像素坐标后走统一同行排版。
+    /// </summary>
+    private async Task<string> RecognizeBaiduWithSpatialFusionAsync(byte[] imageBytes, OcrMode mode, CancellationToken ct)
+    {
+        bool canFuse = !mode.IsStructured
+            && mode.Category == OcrCategory.General
+            && mode.ApiPath is "general_basic" or "accurate_basic" or "webimage" or "handwriting" or "numbers"
+            && _rapid.IsCurrentTierReady;
+
+        if (!canFuse)
+            return await _baidu.RecognizeAsync(imageBytes, mode, ct);
+
+        Logger.Info("OcrRouter", $"百度 {mode.ApiPath} 启动「在线精度 × 离线空间」并行融合排版");
+        var baiduTask = _baidu.RecognizeDetailedAsync(imageBytes, mode, ct);
+        var localTask = DetectLocalBoxesSafeAsync(imageBytes, ct);
+
+        await Task.WhenAll(baiduTask, localTask);
+        var baiduResult = await baiduTask;
+        var localBoxes = await localTask;
+
+        if (baiduResult.UnlocatedWords is { Count: > 0 } && localBoxes.Count > 0)
+        {
+            string? fused = HybridSpatialLayoutAligner.AlignAndFormat(baiduResult.UnlocatedWords, localBoxes);
+            if (!string.IsNullOrEmpty(fused))
+            {
+                Logger.Info("OcrRouter", $"在线×离线空间融合成功：云端词={baiduResult.UnlocatedWords.Count}，本地框={localBoxes.Count}");
+                return fused;
+            }
+        }
+
+        return baiduResult.FormattedText;
+    }
+
+    private async Task<System.Collections.Generic.IReadOnlyList<TableMarkdownBuilder.OcrTextBox>> DetectLocalBoxesSafeAsync(byte[] imageBytes, CancellationToken ct)
+    {
+        try
+        {
+            return await _rapid.DetectBlocksAsync(imageBytes, ct);
+        }
+        catch (System.OperationCanceledException) { throw; }
+        catch (System.Exception ex)
+        {
+            Logger.Warn("OcrRouter", $"离线空间坐标提取降级跳过（不影响百度识别）: {ex.Message}");
+            return System.Array.Empty<TableMarkdownBuilder.OcrTextBox>();
+        }
     }
 }

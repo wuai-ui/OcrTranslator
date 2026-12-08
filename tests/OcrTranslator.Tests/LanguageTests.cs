@@ -333,3 +333,34 @@ public class TableMarkdownBuilderTests
         Assert.Contains("| A | B |", md);
     }
 }
+
+public class HybridSpatialLayoutAlignerTests
+{
+    [Fact]
+    public void AlignAndFormat_BaiduAccuracyWithLocalCoordinates_PreservesRowsAndRepeatedCells()
+    {
+        // 云端识别精度高（序号 / zjjcity / yxl 完整），但无坐标；本地提供精确 2D 空间坐标（偶有 1 字误差）
+        var cloudWords = new[]
+        {
+            "序号", "用户名", "角色",
+            "8", "zjjcity", "管理员",
+            "15", "yxl", "管理员",
+        };
+        var localBoxes = new[]
+        {
+            new TableMarkdownBuilder.OcrTextBox("号", new TableMarkdownBuilder.RectF(10, 10, 35, 30)),
+            new TableMarkdownBuilder.OcrTextBox("用户名", new TableMarkdownBuilder.RectF(90, 10, 150, 30)),
+            new TableMarkdownBuilder.OcrTextBox("角色", new TableMarkdownBuilder.RectF(210, 10, 250, 30)),
+            new TableMarkdownBuilder.OcrTextBox("8", new TableMarkdownBuilder.RectF(10, 50, 25, 70)),
+            new TableMarkdownBuilder.OcrTextBox("zjcity", new TableMarkdownBuilder.RectF(90, 50, 145, 70)),
+            new TableMarkdownBuilder.OcrTextBox("管理员", new TableMarkdownBuilder.RectF(210, 50, 270, 70)),
+            new TableMarkdownBuilder.OcrTextBox("15", new TableMarkdownBuilder.RectF(10, 90, 35, 110)),
+            new TableMarkdownBuilder.OcrTextBox("yx", new TableMarkdownBuilder.RectF(90, 90, 120, 110)),
+            new TableMarkdownBuilder.OcrTextBox("管理员", new TableMarkdownBuilder.RectF(210, 90, 270, 110)),
+        };
+
+        string? result = HybridSpatialLayoutAligner.AlignAndFormat(cloudWords, localBoxes);
+        Assert.NotNull(result);
+        Assert.Equal("序号   用户名   角色\n8   zjjcity   管理员\n15   yxl   管理员", result);
+    }
+}

@@ -661,10 +661,10 @@ namespace OcrTranslator.Views
                     if (!_settings.IsModeShown(m.DisplayName)) continue;
                     string label = m.ApiPath switch
                     {
-                        "general" => "通用-含位置 · 同行排版 (推荐)",
+                        "general" => "通用-含位置 · 同行排版",
                         "accurate" => "高精-含位置 · 同行排版",
-                        "general_basic" => "通用-标准 (无坐标逐块换行)",
-                        "accurate_basic" => "高精-标准 (无坐标逐块换行)",
+                        "general_basic" => "通用-标准 · 5万次 (在线+离线排版)",
+                        "accurate_basic" => "高精-标准 · 500次 (在线+离线排版)",
                         _ => m.DisplayName,
                     };
                     ModeComboBox.Items.Add(new ComboBoxItem { Content = label, Tag = new EngineSubOption(m) });
