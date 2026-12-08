@@ -568,6 +568,7 @@ namespace OcrTranslator.Views
             try
             {
                 PopulateSubModelCombo(provider);
+                UpdateOfflineLayoutCheckBox();
                 UpdateEngineStatusFooter();
             }
             finally
@@ -577,6 +578,33 @@ namespace OcrTranslator.Views
 
             // 若设置窗口同时处于打开状态，实时同步其下拉选项
             _settingsWindow?.SyncEngineSelectionFromSettings();
+        }
+
+        private void OfflineLayoutCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isSyncingEngineUi || OfflineLayoutCheckBox == null) return;
+            bool enabled = OfflineLayoutCheckBox.IsChecked == true;
+            if (_settings.BaiduUseOfflineLayout != enabled)
+            {
+                _settings.BaiduUseOfflineLayout = enabled;
+                Logger.Info("MainWindow", $"百度离线空间排版开关 -> {(enabled ? "开启" : "关闭")}");
+            }
+            UpdateEngineStatusFooter();
+            _settingsWindow?.SyncEngineSelectionFromSettings();
+        }
+
+        private void UpdateOfflineLayoutCheckBox()
+        {
+            if (OfflineLayoutCheckBox == null) return;
+            var opt = (ModeComboBox?.SelectedItem as ComboBoxItem)?.Tag as EngineSubOption;
+            bool supportsHybrid = _settings.OcrProvider == "baidu"
+                && opt != null
+                && !opt.Mode.IsStructured
+                && opt.Mode.Category == OcrCategory.General
+                && opt.Mode.ApiPath is "general_basic" or "accurate_basic" or "webimage" or "handwriting" or "numbers";
+
+            OfflineLayoutCheckBox.Visibility = supportsHybrid ? Visibility.Visible : Visibility.Collapsed;
+            OfflineLayoutCheckBox.IsChecked = _settings.BaiduUseOfflineLayout;
         }
 
         private void ModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -614,6 +642,10 @@ namespace OcrTranslator.Views
                     Logger.Info("MainWindow", $"首页切换百度模式 -> {opt.Mode.DisplayName} ({opt.Mode.ApiPath})");
                 }
             }
+
+            _isSyncingEngineUi = true;
+            try { UpdateOfflineLayoutCheckBox(); }
+            finally { _isSyncingEngineUi = false; }
 
             UpdateEngineStatusFooter();
             _settingsWindow?.SyncEngineSelectionFromSettings();
@@ -738,6 +770,7 @@ namespace OcrTranslator.Views
                     EngineComboBox.SelectedIndex = engIdx;
                 }
                 PopulateSubModelCombo(provider);
+                UpdateOfflineLayoutCheckBox();
             }
             finally
             {
@@ -824,10 +857,15 @@ namespace OcrTranslator.Views
         {
             if (EngineStatusText == null) return;
             string curSub = (ModeComboBox?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
+            string baiduSuffix = _settings.OcrProvider == "baidu"
+                && OfflineLayoutCheckBox?.Visibility == Visibility.Visible
+                && _settings.BaiduUseOfflineLayout
+                ? " + 离线排版"
+                : "";
             string ocrDesc = _settings.OcrProvider switch
             {
                 "rapid" => $"本地离线 · {curSub}",
-                "baidu" => $"在线百度 · {curSub}",
+                "baidu" => $"在线百度 · {curSub}{baiduSuffix}",
                 "windows" => "Windows 系统离线",
                 _ => $"智能路由 · {curSub}",
             };

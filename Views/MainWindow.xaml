@@ -102,9 +102,14 @@
 
                     <FontIcon Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
 
-                    <ComboBox x:Name="ModeComboBox" Height="32" MinWidth="228" CornerRadius="6" FontSize="13"
+                    <ComboBox x:Name="ModeComboBox" Height="32" MinWidth="216" CornerRadius="6" FontSize="13"
                               SelectionChanged="ModeComboBox_SelectionChanged"
                               ToolTipService.ToolTip="选择当前引擎下的具体模型或识别模式（与设置页双向同步）"/>
+
+                    <CheckBox x:Name="OfflineLayoutCheckBox" Content="离线排版" MinWidth="0" Padding="6,0,0,0"
+                              FontSize="12.5" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="Collapsed"
+                              Checked="OfflineLayoutCheckBox_Changed" Unchecked="OfflineLayoutCheckBox_Changed"
+                              ToolTipService.ToolTip="勾选：并发提取本地 2D 坐标并用百度高精度文字全量替换排版；不勾选：按百度默认原始输出"/>
                 </StackPanel>
 
                 <!-- 右侧：文本操作组（与左侧严格统一 32px 高度与标准规范） -->

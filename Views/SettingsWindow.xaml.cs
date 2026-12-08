@@ -164,6 +164,7 @@ namespace OcrTranslator.Views
             {
                 SelectComboByTag(OcrProviderComboBox, _settings.OcrProvider, "auto");
                 SelectComboByTag(OfflineTierComboBox, _settings.OfflineOcrTier, OfflineModelManager.TierV5Mobile);
+                if (BaiduOfflineLayoutSwitch != null) BaiduOfflineLayoutSwitch.IsOn = _settings.BaiduUseOfflineLayout;
                 string defMode = _settings.DefaultOcrMode;
                 for (int i = 0; i < DefaultOcrModeComboBox.Items.Count; i++)
                 {
@@ -185,6 +186,7 @@ namespace OcrTranslator.Views
             SelectComboByTag(OcrProviderComboBox, _settings.OcrProvider, "auto");
             SelectComboByTag(OfflineTierComboBox, _settings.OfflineOcrTier, OfflineModelManager.TierV5Mobile);
             SelectComboByTag(TranslateProviderComboBox, _settings.TranslateProvider, "baidu");
+            if (BaiduOfflineLayoutSwitch != null) BaiduOfflineLayoutSwitch.IsOn = _settings.BaiduUseOfflineLayout;
             _isLoading = false;
             RefreshOfflineModelStatus();
 
@@ -629,6 +631,8 @@ namespace OcrTranslator.Views
             }
             if (TranslateProviderComboBox.SelectedItem is ComboBoxItem transProv && transProv.Tag != null)
                 _settings.TranslateProvider = transProv.Tag.ToString();
+            if (BaiduOfflineLayoutSwitch != null)
+                _settings.BaiduUseOfflineLayout = BaiduOfflineLayoutSwitch.IsOn;
 
             _settings.OpenAiBaseUrl = OpenAiBaseUrlBox.Text;
             _settings.OpenAiModel = OpenAiModelBox.Text;

@@ -113,6 +113,11 @@
                             </StackPanel>
                         </controls:SettingsCard>
 
+                        <controls:SettingsCard Header="百度无坐标接口借用离线空间排版"
+                                               Description="仅对通用-标准 / 高精-标准等无坐标接口生效：开启后并发提取本地 2D 坐标并用百度精准文字全量替换排版；关闭按百度默认输出">
+                            <ToggleSwitch x:Name="BaiduOfflineLayoutSwitch" OnContent="开启" OffContent="关闭"/>
+                        </controls:SettingsCard>
+
                         <controls:SettingsCard Header="翻译引擎"
                                                Description="免 Key 选谷歌；追求高语感选 OpenAI 兼容（如 DeepSeek / Gemini）">
                             <ComboBox x:Name="TranslateProviderComboBox" Width="340">

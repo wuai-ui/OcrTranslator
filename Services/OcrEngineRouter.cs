@@ -105,7 +105,8 @@ public sealed class OcrEngineRouter : IOcrEngine
     /// </summary>
     private async Task<string> RecognizeBaiduWithSpatialFusionAsync(byte[] imageBytes, OcrMode mode, CancellationToken ct)
     {
-        bool canFuse = !mode.IsStructured
+        bool canFuse = _settings.BaiduUseOfflineLayout
+            && !mode.IsStructured
             && mode.Category == OcrCategory.General
             && mode.ApiPath is "general_basic" or "accurate_basic" or "webimage" or "handwriting" or "numbers"
             && _rapid.IsCurrentTierReady;
