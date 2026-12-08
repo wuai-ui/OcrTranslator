@@ -2,8 +2,9 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- 字体族：默认 UI 用雅黑，OCR 原文用等宽便于阅读数字/代码。 -->
-    <FontFamily x:Key="DefaultFontFamily">Microsoft YaHei UI</FontFamily>
-    <FontFamily x:Key="MonospaceFontFamily">Consolas</FontFamily>
+    <!-- 全局字体体系：优先鸿蒙黑体 / MiSans / 思源黑体（原生 Medium 字重清晰饱满），自动兜底 Windows 11 字体 -->
+    <FontFamily x:Key="ContentControlThemeFontFamily">HarmonyOS Sans SC, MiSans, Noto Sans SC, Segoe UI Variable Text, Microsoft YaHei UI</FontFamily>
+    <FontFamily x:Key="DefaultFontFamily">HarmonyOS Sans SC, MiSans, Noto Sans SC, Segoe UI Variable Text, Microsoft YaHei UI</FontFamily>
+    <FontFamily x:Key="MonospaceFontFamily">Cascadia Mono, HarmonyOS Sans SC, Consolas</FontFamily>
 
 </ResourceDictionary>

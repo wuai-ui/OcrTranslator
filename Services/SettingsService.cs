@@ -63,9 +63,9 @@ public sealed class SettingsService
     // ── 默认 OCR 识别模式（含位置接口与本地离线共用 OcrLayoutFormatter 同行排版逻辑） ──
     public string DefaultOcrMode { get => AppSettings.GetString("DefaultOcrMode", "通用-含位置") ?? "通用-含位置"; set => AppSettings.Set("DefaultOcrMode", value); }
 
-    // ── 双栏字体持久化 ───────────────────────────────────────
-    public string OriginalFont { get => AppSettings.GetString("OriginalFont", "Consolas") ?? "Consolas"; set => AppSettings.Set("OriginalFont", value); }
-    public string TranslatedFont { get => AppSettings.GetString("TranslatedFont", "Microsoft YaHei UI") ?? "Microsoft YaHei UI"; set => AppSettings.Set("TranslatedFont", value); }
+    // ── 双栏字体持久化（默认鸿蒙黑体，清晰饱满；未安装时自动兜底 MiSans / Noto Sans SC / 雅黑） ──
+    public string OriginalFont { get => AppSettings.GetString("OriginalFont", "HarmonyOS Sans SC") ?? "HarmonyOS Sans SC"; set => AppSettings.Set("OriginalFont", value); }
+    public string TranslatedFont { get => AppSettings.GetString("TranslatedFont", "HarmonyOS Sans SC") ?? "HarmonyOS Sans SC"; set => AppSettings.Set("TranslatedFont", value); }
 
     /// <summary>凭证是否已配置（用于首次启动引导）。</summary>
     public bool HasOcrCredentials => !string.IsNullOrWhiteSpace(OcrApiKey) && !string.IsNullOrWhiteSpace(OcrSecretKey);

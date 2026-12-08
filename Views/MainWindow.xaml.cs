@@ -742,28 +742,58 @@ namespace OcrTranslator.Views
             {
                 LeftFontFlyout.Items.Clear();
                 RightFontFlyout.Items.Clear();
-                foreach (var fontName in SettingsWindow.GetCachedFontNames())
-                {
-                    if (_settings.IsFontShown(fontName))
-                    {
-                        var leftItem = new MenuFlyoutItem { Text = fontName };
-                        leftItem.Click += (s, e) =>
-                        {
-                            _settings.OriginalFont = fontName;
-                            ApplyFont(OriginalTextBox, fontName);
-                            ShowInfo(InfoBarSeverity.Informational, $"原文字体已切换为：{fontName}");
-                        };
-                        LeftFontFlyout.Items.Add(leftItem);
 
-                        var rightItem = new MenuFlyoutItem { Text = fontName };
-                        rightItem.Click += (s, e) =>
-                        {
-                            _settings.TranslatedFont = fontName;
-                            ApplyFont(TranslatedTextBox, fontName);
-                            ShowInfo(InfoBarSeverity.Informational, $"译文字体已切换为：{fontName}");
-                        };
-                        RightFontFlyout.Items.Add(rightItem);
-                    }
+                var allFonts = SettingsWindow.GetCachedFontNames();
+                // 置顶展示公认清晰饱满的高品质精选字体（鸿蒙黑体 / MiSans / 霞鹜文楷屏幕版 / 思源黑体 / Cascadia Mono）
+                string[] curated =
+                [
+                    "HarmonyOS Sans SC",
+                    "MiSans",
+                    "霞鹜文楷 屏幕阅读版",
+                    "Noto Sans SC",
+                    "Cascadia Mono",
+                ];
+                var installedSet = new HashSet<string>(allFonts, StringComparer.OrdinalIgnoreCase);
+                var pinned = new List<string>();
+                foreach (var c in curated)
+                {
+                    if (installedSet.Contains(c)) pinned.Add(c);
+                }
+
+                void AddFontMenuItem(string fontName, string? displayLabel = null)
+                {
+                    var leftItem = new MenuFlyoutItem { Text = displayLabel ?? fontName };
+                    leftItem.Click += (s, e) =>
+                    {
+                        _settings.OriginalFont = fontName;
+                        ApplyFont(OriginalTextBox, fontName);
+                        ShowInfo(InfoBarSeverity.Informational, $"原文字体已切换为：{fontName}");
+                    };
+                    LeftFontFlyout.Items.Add(leftItem);
+
+                    var rightItem = new MenuFlyoutItem { Text = displayLabel ?? fontName };
+                    rightItem.Click += (s, e) =>
+                    {
+                        _settings.TranslatedFont = fontName;
+                        ApplyFont(TranslatedTextBox, fontName);
+                        ShowInfo(InfoBarSeverity.Informational, $"译文字体已切换为：{fontName}");
+                    };
+                    RightFontFlyout.Items.Add(rightItem);
+                }
+
+                if (pinned.Count > 0)
+                {
+                    foreach (var pf in pinned)
+                        AddFontMenuItem(pf, $"★ {pf}");
+                    LeftFontFlyout.Items.Add(new MenuFlyoutSeparator());
+                    RightFontFlyout.Items.Add(new MenuFlyoutSeparator());
+                }
+
+                var pinnedSet = new HashSet<string>(pinned, StringComparer.OrdinalIgnoreCase);
+                foreach (var fontName in allFonts)
+                {
+                    if (!pinnedSet.Contains(fontName) && _settings.IsFontShown(fontName))
+                        AddFontMenuItem(fontName);
                 }
             }
 
@@ -799,7 +829,7 @@ namespace OcrTranslator.Views
         private void ApplyFont(TextBox? target, string fontName)
         {
             if (target != null && !string.IsNullOrWhiteSpace(fontName))
-                target.FontFamily = new FontFamily($"{fontName}, Microsoft YaHei UI, sans-serif");
+                target.FontFamily = new FontFamily($"{fontName}, HarmonyOS Sans SC, MiSans, Noto Sans SC, Microsoft YaHei UI, sans-serif");
         }
 
         private void SaveComboBoxState()
