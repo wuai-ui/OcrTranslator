@@ -113,12 +113,14 @@ public sealed class OfflineModelManager
             };
         }
 
-        // 默认主力：PP-OCRv5 Mobile（中英日混排，纯 CNN 架构，桌面 CPU 实测 ~114ms）
+        // 默认主力：PP-OCRv4 Det + PP-OCRv5 Rec 黄金组合（约 20.5 MB，纯 CNN，桌面 CPU 实测 ~60-260ms）：
+        // 实测 v4_det_mobile 对 12-14px 网页表格/细小 UI 字符的框选紧贴度显著优于 v5_det_mobile（不会吞并表格线或漏检 2 字短单元格），
+        // 搭配 v5_rec_mobile 兼顾中英日/标点/数字高精度与极速响应。
         return new[]
         {
             new ModelFileSpec(
-                "ch_PP-OCRv5_det_mobile.onnx",
-                $"{ModelScopeBase}/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx",
+                "ch_PP-OCRv4_det_mobile.onnx",
+                $"{ModelScopeBase}/onnx/PP-OCRv4/det/ch_PP-OCRv4_det_mobile.onnx",
                 100_000),
             new ModelFileSpec(
                 "ch_PP-OCRv5_rec_mobile.onnx",

@@ -96,6 +96,7 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
         // 小图/窄选区自适应无振铃双线性放大 + 背景色边缘缓冲，避免 DBNet 在紧贴边缘或极窄长条上截断尾部/漏识别
         using var workBitmap = PreprocessForDetection(bitmap, out float scale, out int padX, out int padY);
 
+        int recParallelism = Math.Clamp(Environment.ProcessorCount / 4, 2, 4);
         RapidOcrOptions options;
         if (_loadedTier == OfflineModelManager.TierV6Small || _loadedTier == OfflineModelManager.TierV6Tiny)
         {
@@ -108,11 +109,12 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
                 Padding = 0,
                 LimitSideLen = isLargeDense ? 736 : 512,
                 MaxSideLen = isLargeDense ? 2176 : 1280,
+                RecMaxDegreeOfParallelism = recParallelism,
             };
         }
         else
         {
-            // PP-OCRv5 Mobile：小图/窄长条不压缩长边，常规大选区限制在 1440 以兼顾速度与精度
+            // v4_det + v5_rec：放宽短单元格阈值、并行多行识别，小图/表格与窄长条均不压缩长边
             int preLong = Math.Max(workBitmap.Width, workBitmap.Height);
             int origMin = Math.Max(1, Math.Min(bitmap.Width, bitmap.Height));
             int origMax = Math.Max(bitmap.Width, bitmap.Height);
@@ -122,8 +124,13 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
                 DoAngle = false,
                 MostAngle = false,
                 Padding = 0,
-                ImgResize = isNarrowOrSmall ? Math.Clamp(preLong, 1024, 2176) : 1440,
+                ImgResize = isNarrowOrSmall ? Math.Clamp(preLong, 1024, 2176) : Math.Clamp(preLong, 1024, 1600),
                 WidthHeightRatio = -1,
+                BoxThresh = 0.25f,
+                BoxScoreThresh = 0.35f,
+                UnClipRatio = 1.65f,
+                TextScore = 0.35f,
+                RecMaxDegreeOfParallelism = recParallelism,
             };
         }
 
@@ -169,7 +176,7 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
 
         if (minSide < 64)
             scale = Math.Clamp(96f / Math.Max(1, minSide), 1.5f, 2.0f);
-        else if (minSide < 120 && aspect >= 4f)
+        else if ((minSide < 480 && maxSide <= 1200) || (minSide < 120 && aspect >= 4f))
             scale = 1.5f;
         else
             scale = 1.0f;
@@ -271,7 +278,8 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             };
 
             var ocr = new RapidOcr();
-            int threads = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
+            // 配合 RecMaxDegreeOfParallelism=2..4 并行识别多行文本，单会话设 1~2 线程避免核间抢占（多单元格表格耗时降约 40%）
+            int threads = Environment.ProcessorCount >= 8 ? 2 : 1;
             using var sessionOptions = RapidOcr.GetDefaultSessionOptions(threads);
             await Task.Run(() => ocr.InitModels(modelSet, sessionOptions), ct);
 
