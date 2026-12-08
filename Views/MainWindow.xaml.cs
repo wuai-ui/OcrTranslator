@@ -157,10 +157,10 @@ namespace OcrTranslator.Views
             ReloadSettingsFromLocal();
             RestoreComboBoxState();
 
-            // 自定义标题栏：中间 AppTitleBar 弹性区作为拖拽区，并启用 Tall (48px) 系统按钮对齐单行顶栏
+            // 自定义标题栏：纯净 38px 标题栏配标准高度系统按钮，标题栏内仅承载标识与窗口控制
             ExtendsContentIntoTitleBar = true;
             if (AppWindowTitleBar.IsCustomizationSupported())
-                this.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+                this.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
             SetTitleBar(AppTitleBar);
             UpdateCaptionColors();
 

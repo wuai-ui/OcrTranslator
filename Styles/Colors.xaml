@@ -29,16 +29,16 @@
             <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF9898A6"/>
             <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFFFF"/>
 
-            <!-- 主 CTA（建筑墨黑，告别泛滥的通用蓝） -->
-            <SolidColorBrush x:Key="AccentBrush" Color="#FF18181B"/>
-            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF2E2E35"/>
-            <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF09090B"/>
-            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FFF4F4F6"/>
-            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FFDCDCE3"/>
+            <!-- 主 CTA（标准 Fluent 2 钴蓝，与原生 WinUI 3 控件体系完全统一） -->
+            <SolidColorBrush x:Key="AccentBrush" Color="#FF0067C0"/>
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF1975C5"/>
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF00559E"/>
+            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FFF0F6FC"/>
+            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FFCDE2F7"/>
 
-            <!-- 交互状态色（仅用于可点击方向徽章与活跃进度指示） -->
-            <SolidColorBrush x:Key="InteractiveAccentBrush" Color="#FF0F62FE"/>
-            <SolidColorBrush x:Key="InteractiveAccentSubtleBrush" Color="#FFEEF4FF"/>
+            <!-- 交互状态色 -->
+            <SolidColorBrush x:Key="InteractiveAccentBrush" Color="#FF0067C0"/>
+            <SolidColorBrush x:Key="InteractiveAccentSubtleBrush" Color="#FFEEF5FC"/>
 
             <!-- 克制语义状态色 -->
             <SolidColorBrush x:Key="SuccessBrush" Color="#FF16A34A"/>
@@ -66,18 +66,18 @@
             <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF2F2F5"/>
             <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFA1A1AA"/>
             <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF686873"/>
-            <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FF111113"/>
+            <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FF0B1220"/>
 
-            <!-- 主 CTA（瓷白高对比，参考 Linear / Raycast） -->
-            <SolidColorBrush x:Key="AccentBrush" Color="#FFF4F4F5"/>
-            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FFFFFFFF"/>
-            <SolidColorBrush x:Key="AccentPressedBrush" Color="#FFD4D4D8"/>
-            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FF1C1C21"/>
-            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FF303038"/>
+            <!-- 主 CTA（标准 Fluent 2 深色亮蓝） -->
+            <SolidColorBrush x:Key="AccentBrush" Color="#FF60CDFF"/>
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF77D5FF"/>
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF4CC2FF"/>
+            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FF162533"/>
+            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FF243B53"/>
 
             <!-- 交互状态色 -->
-            <SolidColorBrush x:Key="InteractiveAccentBrush" Color="#FF60A5FA"/>
-            <SolidColorBrush x:Key="InteractiveAccentSubtleBrush" Color="#FF17253B"/>
+            <SolidColorBrush x:Key="InteractiveAccentBrush" Color="#FF60CDFF"/>
+            <SolidColorBrush x:Key="InteractiveAccentSubtleBrush" Color="#FF162533"/>
 
             <!-- 克制语义状态色 -->
             <SolidColorBrush x:Key="SuccessBrush" Color="#FF4ADE80"/>

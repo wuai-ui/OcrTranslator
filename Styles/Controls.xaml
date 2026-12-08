@@ -12,39 +12,20 @@
         <Setter Property="CornerRadius" Value="8"/>
     </Style>
 
-    <!-- 主 CTA 按钮（全局唯一高对比实心操作：墨黑/瓷白） -->
-    <Style x:Key="PrimaryActionButton" TargetType="Button">
+    <!-- 主 CTA 按钮（标准 32px 高，原生 Fluent 2 风格） -->
+    <Style x:Key="PrimaryActionButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
         <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="Height" Value="30"/>
-        <Setter Property="Padding" Value="12,0"/>
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Background" Value="{ThemeResource AccentBrush}"/>
-        <Setter Property="Foreground" Value="{ThemeResource TextOnAccentBrush}"/>
-        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="FontSize" Value="12.5"/>
     </Style>
 
-    <!-- 无边框幽灵文字按钮（顶栏次要操作：翻译 / 朗读 / 语音，告别满屏灰框） -->
-    <Style x:Key="GhostTextButton" TargetType="Button">
-        <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="Height" Value="30"/>
-        <Setter Property="Padding" Value="10,0"/>
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}"/>
-        <Setter Property="BorderThickness" Value="0"/>
-    </Style>
-
-    <!-- 中性标准工具按钮（Flyout 内动作等） -->
+    <!-- 标准工具栏按钮（与 ComboBox / SplitButton 严格对齐：32px 高 / 6px 圆角 / 原生边框与悬停） -->
     <Style x:Key="ToolbarButton" TargetType="Button">
         <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="MinHeight" Value="30"/>
-        <Setter Property="Padding" Value="10,0"/>
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="Background" Value="{ThemeResource SubtleControlBrush}"/>
-        <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}"/>
-        <Setter Property="BorderBrush" Value="{ThemeResource SubtleBorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="FontSize" Value="12.5"/>
     </Style>
 
     <!-- 幽灵图标按钮（顶栏 / 栏头轻量操作） -->
