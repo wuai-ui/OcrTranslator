@@ -156,6 +156,9 @@ namespace OcrTranslator.Views
                 _theme.ApplyTo(root);
             UpdateThemeMenu();
 
+            // 一次性将 v6.23 无 Hinting 默认字体平滑迁至 96 DPI 清晰锐利默认（之后严格保留用户自选）
+            _settings.EnsureCrispFontMigration();
+
             PopulateVoiceList();
             ReloadSettingsFromLocal();
             RestoreComboBoxState();
@@ -208,8 +211,12 @@ namespace OcrTranslator.Views
             if (!AppWindowTitleBar.IsCustomizationSupported()) return;
             var titleBar = this.AppWindow.TitleBar;
             bool isDark = (this.Content as FrameworkElement)?.ActualTheme == ElementTheme.Dark;
-            var fg = isDark ? Microsoft.UI.Colors.White : Microsoft.UI.ColorHelper.FromArgb(255, 24, 24, 27);
-            var inactiveFg = isDark ? Microsoft.UI.ColorHelper.FromArgb(255, 130, 138, 150) : Microsoft.UI.ColorHelper.FromArgb(255, 120, 128, 140);
+            var fg = isDark
+                ? Microsoft.UI.ColorHelper.FromArgb(255, 226, 230, 238)
+                : Microsoft.UI.ColorHelper.FromArgb(255, 24, 28, 36);
+            var inactiveFg = isDark
+                ? Microsoft.UI.ColorHelper.FromArgb(255, 109, 119, 136)
+                : Microsoft.UI.ColorHelper.FromArgb(255, 122, 134, 153);
             titleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
             titleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
             titleBar.ButtonHoverBackgroundColor = isDark
@@ -249,8 +256,8 @@ namespace OcrTranslator.Views
             string ocrHotkey = _settings.OcrHotkey;
             if (OriginalTextBox != null)
                 OriginalTextBox.PlaceholderText = $"按快捷键 ({ocrHotkey}) 开始截图识别，也可直接粘贴文本…";
-            if (FooterShortcutText != null)
-                FooterShortcutText.Text = $"{ocrHotkey} 截图  ·  Ctrl+Enter 翻译  ·  Ctrl+, 设置";
+            if (OcrHotkeyKbdText != null)
+                OcrHotkeyKbdText.Text = ocrHotkey;
             if (_hotkeyManager.RegisterHotkey(ocrHotkey, "OCR"))
                 Logger.Info("MainWindow", $"注册 OCR 热键: {ocrHotkey}");
             else
@@ -402,7 +409,7 @@ namespace OcrTranslator.Views
                     if (_settings.AutoTranslate && !string.IsNullOrEmpty(ocrResult) && !mode.IsStructured)
                         recognizedForTranslate = ocrResult;
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (cts.IsCancellationRequested)
                 {
                     Logger.Info("MainWindow", "用户取消了 OCR 识别");
                     ShowInfo(InfoBarSeverity.Informational, "已取消识别");
@@ -675,12 +682,14 @@ namespace OcrTranslator.Views
             {
                 var general = OcrModes.ByDisplayName("通用-含位置");
                 ModeComboBox.Items.Add(new ComboBoxItem { Content = "v4+v5 融合 (20M · 推荐)", Tag = new EngineSubOption(general, OfflineModelManager.TierV5Mobile) });
+                ModeComboBox.Items.Add(new ComboBoxItem { Content = "v4+v5 高精 Server (83M · 建议GPU)", Tag = new EngineSubOption(general, OfflineModelManager.TierV5Server) });
                 ModeComboBox.Items.Add(new ComboBoxItem { Content = "PP-OCRv6 超轻 (6M · 极快)", Tag = new EngineSubOption(general, OfflineModelManager.TierV6Tiny) });
                 ModeComboBox.Items.Add(new ComboBoxItem { Content = "PP-OCRv6 多语 (31M · 50语)", Tag = new EngineSubOption(general, OfflineModelManager.TierV6Small) });
+                ModeComboBox.Items.Add(new ComboBoxItem { Content = "PP-OCRv6 顶配多语 (138M · 建议GPU)", Tag = new EngineSubOption(general, OfflineModelManager.TierV6Medium) });
                 ModeComboBox.Items.Add(new ComboBoxItem { Content = "离线表格 → Markdown", Tag = new EngineSubOption(OcrModes.ByDisplayName("离线表格 (Markdown)")) });
                 ModeComboBox.Items.Add(new ComboBoxItem { Content = "离线表格 → Excel", Tag = new EngineSubOption(OcrModes.ByDisplayName("离线表格 (粘Excel)")) });
 
-                bool hasVision = !string.IsNullOrWhiteSpace(_settings.OpenAiBaseUrl)
+                bool hasVision = (!string.IsNullOrWhiteSpace(_settings.OpenAiVisionBaseUrl) || !string.IsNullOrWhiteSpace(_settings.OpenAiBaseUrl))
                     && (!string.IsNullOrWhiteSpace(_settings.OpenAiVisionModel) || !string.IsNullOrWhiteSpace(_settings.OpenAiModel));
                 if (hasVision)
                     ModeComboBox.Items.Add(new ComboBoxItem { Content = "公式/排版 (视觉模型)", Tag = new EngineSubOption(OcrModes.ByDisplayName("公式/排版 (视觉模型)")) });
@@ -734,11 +743,13 @@ namespace OcrTranslator.Views
                 return;
             }
 
-            // auto（智能路由）：离线主力模型 + 表格 + 百度票据证件
+            // auto（智能路由）：离线主力模型 + 高精可选档 + 表格 + 百度票据证件
             var autoGeneral = OcrModes.ByDisplayName("通用-含位置");
             ModeComboBox.Items.Add(new ComboBoxItem { Content = "智能 · v4+v5 融合 (20M)", Tag = new EngineSubOption(autoGeneral, OfflineModelManager.TierV5Mobile) });
+            ModeComboBox.Items.Add(new ComboBoxItem { Content = "智能 · v4+v5 高精 Server (83M)", Tag = new EngineSubOption(autoGeneral, OfflineModelManager.TierV5Server) });
             ModeComboBox.Items.Add(new ComboBoxItem { Content = "智能 · PP-OCRv6 超轻 (6M)", Tag = new EngineSubOption(autoGeneral, OfflineModelManager.TierV6Tiny) });
             ModeComboBox.Items.Add(new ComboBoxItem { Content = "智能 · PP-OCRv6 多语 (31M)", Tag = new EngineSubOption(autoGeneral, OfflineModelManager.TierV6Small) });
+            ModeComboBox.Items.Add(new ComboBoxItem { Content = "智能 · PP-OCRv6 顶配多语 (138M)", Tag = new EngineSubOption(autoGeneral, OfflineModelManager.TierV6Medium) });
             foreach (var m in OcrModes.All)
             {
                 if (m.ApiPath is "general" or "accurate" or "general_basic" or "accurate_basic") continue;
@@ -789,53 +800,93 @@ namespace OcrTranslator.Views
                 LeftFontFlyout.Items.Clear();
                 RightFontFlyout.Items.Clear();
 
-                var allFonts = SettingsWindow.GetCachedFontNames();
-                // 置顶展示公认清晰饱满的高品质精选字体（鸿蒙黑体 / MiSans / 霞鹜文楷屏幕版 / 思源黑体 / Cascadia Mono）
-                string[] curated =
-                [
-                    "HarmonyOS Sans SC",
-                    "MiSans",
-                    "霞鹜文楷 屏幕阅读版",
-                    "Noto Sans SC",
-                    "Cascadia Mono",
-                ];
-                var installedSet = new HashSet<string>(allFonts, StringComparer.OrdinalIgnoreCase);
-                var pinned = new List<string>();
-                foreach (var c in curated)
+                // 顶部：整数字号快捷调节子菜单（严格整数像素，消除 96 DPI 亚像素模糊）
+                int currentSize = _settings.EditorFontSize;
+                void AddFontSizeSubMenu(MenuFlyout targetFlyout)
                 {
-                    if (installedSet.Contains(c)) pinned.Add(c);
+                    var sizeSub = new MenuFlyoutSubItem { Text = $"正文字号（当前 {currentSize} px）" };
+                    int[] sizes = [13, 14, 15, 16, 18, 20];
+                    foreach (int sz in sizes)
+                    {
+                        var szItem = new ToggleMenuFlyoutItem
+                        {
+                            Text = sz == 15 ? $"{sz} px（默认）" : $"{sz} px",
+                            IsChecked = sz == currentSize,
+                        };
+                        int capturedSize = sz;
+                        szItem.Click += (s, e) =>
+                        {
+                            _settings.EditorFontSize = capturedSize;
+                            ApplyEditorFontSize(capturedSize);
+                            ReloadSettingsFromLocal();
+                            ShowInfo(InfoBarSeverity.Informational, $"双栏正文字号已调整为 {capturedSize} px");
+                        };
+                        sizeSub.Items.Add(szItem);
+                    }
+                    targetFlyout.Items.Add(sizeSub);
+                    targetFlyout.Items.Add(new MenuFlyoutSeparator());
                 }
+
+                AddFontSizeSubMenu(LeftFontFlyout);
+                AddFontSizeSubMenu(RightFontFlyout);
+
+                var allFonts = SettingsWindow.GetCachedFontNames();
+                var installedSet = new HashSet<string>(allFonts, StringComparer.OrdinalIgnoreCase);
 
                 void AddFontMenuItem(string fontName, string? displayLabel = null)
                 {
-                    var leftItem = new MenuFlyoutItem { Text = displayLabel ?? fontName };
+                    var leftItem = new ToggleMenuFlyoutItem
+                    {
+                        Text = displayLabel ?? fontName,
+                        IsChecked = string.Equals(_settings.OriginalFont, fontName, StringComparison.OrdinalIgnoreCase),
+                    };
                     leftItem.Click += (s, e) =>
                     {
                         _settings.OriginalFont = fontName;
                         ApplyFont(OriginalTextBox, fontName);
-                        ShowInfo(InfoBarSeverity.Informational, $"原文字体已切换为：{fontName}");
+                        ReloadSettingsFromLocal();
+                        ShowInfo(InfoBarSeverity.Informational, $"原文字体已切换为：{displayLabel ?? fontName}");
                     };
                     LeftFontFlyout.Items.Add(leftItem);
 
-                    var rightItem = new MenuFlyoutItem { Text = displayLabel ?? fontName };
+                    var rightItem = new ToggleMenuFlyoutItem
+                    {
+                        Text = displayLabel ?? fontName,
+                        IsChecked = string.Equals(_settings.TranslatedFont, fontName, StringComparison.OrdinalIgnoreCase),
+                    };
                     rightItem.Click += (s, e) =>
                     {
                         _settings.TranslatedFont = fontName;
                         ApplyFont(TranslatedTextBox, fontName);
-                        ShowInfo(InfoBarSeverity.Informational, $"译文字体已切换为：{fontName}");
+                        ReloadSettingsFromLocal();
+                        ShowInfo(InfoBarSeverity.Informational, $"译文字体已切换为：{displayLabel ?? fontName}");
                     };
                     RightFontFlyout.Items.Add(rightItem);
                 }
 
-                if (pinned.Count > 0)
+                // 置顶精选：首推 96 DPI 清晰锐利系统组合（Segoe UI Variable + 微软雅黑 UI），其次高分屏精选字体
+                AddFontMenuItem(SettingsService.DefaultCrispFont, "★ 清晰锐利（100% 屏推荐 · Segoe + 雅黑 UI）");
+                (string Name, string Label)[] curated =
+                [
+                    ("Microsoft YaHei UI", "微软雅黑 UI（96 DPI 像素对齐）"),
+                    ("HarmonyOS Sans SC", "HarmonyOS Sans SC（2K/4K 高分屏推荐）"),
+                    ("MiSans", "MiSans（高分屏现代黑体）"),
+                    ("霞鹜文楷 屏幕阅读版", "霞鹜文楷 屏幕阅读版"),
+                    ("Cascadia Mono", "Cascadia Mono（代码等宽）"),
+                ];
+                var pinnedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { SettingsService.DefaultCrispFont };
+                foreach (var (name, label) in curated)
                 {
-                    foreach (var pf in pinned)
-                        AddFontMenuItem(pf, $"★ {pf}");
-                    LeftFontFlyout.Items.Add(new MenuFlyoutSeparator());
-                    RightFontFlyout.Items.Add(new MenuFlyoutSeparator());
+                    if (installedSet.Contains(name))
+                    {
+                        AddFontMenuItem(name, label);
+                        pinnedSet.Add(name);
+                    }
                 }
 
-                var pinnedSet = new HashSet<string>(pinned, StringComparer.OrdinalIgnoreCase);
+                LeftFontFlyout.Items.Add(new MenuFlyoutSeparator());
+                RightFontFlyout.Items.Add(new MenuFlyoutSeparator());
+
                 foreach (var fontName in allFonts)
                 {
                     if (!pinnedSet.Contains(fontName) && _settings.IsFontShown(fontName))
@@ -845,6 +896,7 @@ namespace OcrTranslator.Views
 
             ApplyFont(OriginalTextBox, _settings.OriginalFont);
             ApplyFont(TranslatedTextBox, _settings.TranslatedFont);
+            ApplyEditorFontSize(_settings.EditorFontSize);
 
             _tokenProvider.UpdateCredentials(
                 _settings.OcrApiKey, _settings.OcrSecretKey,
@@ -880,8 +932,19 @@ namespace OcrTranslator.Views
 
         private void ApplyFont(TextBox? target, string fontName)
         {
-            if (target != null && !string.IsNullOrWhiteSpace(fontName))
-                target.FontFamily = new FontFamily($"{fontName}, HarmonyOS Sans SC, MiSans, Noto Sans SC, Microsoft YaHei UI, sans-serif");
+            if (target == null || string.IsNullOrWhiteSpace(fontName)) return;
+            // 默认系统清晰组合：西文走 Segoe UI Variable Text，中文走带完整 96 DPI Hinting 的 Microsoft YaHei UI
+            string chain = string.Equals(fontName, SettingsService.DefaultCrispFont, StringComparison.OrdinalIgnoreCase)
+                ? "Segoe UI Variable Text, Microsoft YaHei UI"
+                : $"{fontName}, Segoe UI Variable Text, Microsoft YaHei UI";
+            target.FontFamily = new FontFamily(chain);
+        }
+
+        private void ApplyEditorFontSize(int size)
+        {
+            double px = Math.Clamp(size, 12, 24);
+            if (OriginalTextBox != null) OriginalTextBox.FontSize = px;
+            if (TranslatedTextBox != null) TranslatedTextBox.FontSize = px;
         }
 
         private void SaveComboBoxState()

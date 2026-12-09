@@ -3,88 +3,107 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-        Swiss Studio 极简设计语言 Token（无毛玻璃 · 无套盒卡片 · 建筑级 1px 细线）
-        设计原则：统一通栏画布 + 克制墨黑/瓷白高对比主操作 + 单一交互强调色 + 清晰文字层级。
+        BabelLens Studio Craft 设计令牌（Ink & Slate 中性冷调分层 · 无毛玻璃 · 零晕光清晰对比度）
+        设计原则：
+        1. 四阶表面层次：Chrome顶底栏 -> 命令栏 -> 栏头 -> 编辑纸面，自然建立空间秩序；
+        2. 严控深色对比度在 ~12.6:1（深石板 #16181D + 柔锐白 #E2E6EE），根除纯黑纯白导致的边缘发光晕影（Halation）；
+        3. 强调色精工钴蓝仅用于最高优先级动作与活动状态，保持界面静谧克制。
     -->
 
     <ResourceDictionary.ThemeDictionaries>
 
-        <!-- ════════════ 浅色主题（Studio Paper & Ink） ════════════ -->
+        <!-- ════════════ 浅色主题（Alabaster & Cobalt Ink） ════════════ -->
         <ResourceDictionary x:Key="Light">
-            <!-- 表面与分割线 -->
+            <!-- 表面层级与 1px 建筑细线 -->
             <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FFFFFFFF"/>
-            <SolidColorBrush x:Key="ChromeBackgroundBrush" Color="#FFF7F7F8"/>
+            <SolidColorBrush x:Key="ChromeBackgroundBrush" Color="#FFF2F4F8"/>
+            <SolidColorBrush x:Key="CommandBarBackgroundBrush" Color="#FFF8F9FC"/>
+            <SolidColorBrush x:Key="PaneHeaderBackgroundBrush" Color="#FFFAFBFD"/>
             <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFFFF"/>
-            <SolidColorBrush x:Key="PaneHeaderBackgroundBrush" Color="#FFFAFAFB"/>
-            <SolidColorBrush x:Key="CardBorderBrush" Color="#FFEAEAEF"/>
-            <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#FFF7F7F8"/>
-            <SolidColorBrush x:Key="SubtleControlBrush" Color="#FFF0F0F3"/>
-            <SolidColorBrush x:Key="SubtleHoverBrush" Color="#FFE6E6EC"/>
-            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FFE0E0E7"/>
-            <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#FFF0F0F4"/>
+            <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#FFF8F9FC"/>
+            <SolidColorBrush x:Key="CardBorderBrush" Color="#FFE3E7EF"/>
+            <SolidColorBrush x:Key="SubtleControlBrush" Color="#FFEBEEF5"/>
+            <SolidColorBrush x:Key="SubtleHoverBrush" Color="#FFE1E7F0"/>
+            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FFD3DBE6"/>
+            <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#FFEDF1F7"/>
+            <SolidColorBrush x:Key="KbdBackgroundBrush" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="KbdBorderBrush" Color="#FFD4DCE7"/>
 
-            <!-- 文本层级 -->
-            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FF141417"/>
-            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FF5C5C66"/>
-            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF9898A6"/>
+            <!-- 文本层级（96 DPI 清晰高对比，克制不刺眼） -->
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FF181C24"/>
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FF525D6E"/>
+            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF7A8699"/>
             <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFFFF"/>
 
-            <!-- 主 CTA（标准 Fluent 2 钴蓝，与原生 WinUI 3 控件体系完全统一） -->
-            <SolidColorBrush x:Key="AccentBrush" Color="#FF0067C0"/>
-            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF1975C5"/>
-            <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF00559E"/>
-            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FFF0F6FC"/>
-            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FFCDE2F7"/>
+            <!-- 主 CTA（精工钴蓝，与新光学棱镜 Logo 统一，并同步覆写 WinUI 原生控件强调色） -->
+            <SolidColorBrush x:Key="AccentBrush" Color="#FF1262E2"/>
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF0E53C4"/>
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF0B44A3"/>
+            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FFEBF3FE"/>
+            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FFC6DDFB"/>
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF1262E2"/>
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF0E53C4"/>
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FF0B44A3"/>
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#E6FFFFFF"/>
 
             <!-- 交互状态色 -->
-            <SolidColorBrush x:Key="InteractiveAccentBrush" Color="#FF0067C0"/>
-            <SolidColorBrush x:Key="InteractiveAccentSubtleBrush" Color="#FFEEF5FC"/>
+            <SolidColorBrush x:Key="InteractiveAccentBrush" Color="#FF1262E2"/>
+            <SolidColorBrush x:Key="InteractiveAccentSubtleBrush" Color="#FFEBF3FE"/>
 
-            <!-- 克制语义状态色 -->
+            <!-- 语义状态色 -->
             <SolidColorBrush x:Key="SuccessBrush" Color="#FF16A34A"/>
             <SolidColorBrush x:Key="WarningBrush" Color="#FFD97706"/>
             <SolidColorBrush x:Key="DangerBrush" Color="#FFDC2626"/>
             <SolidColorBrush x:Key="DangerSubtleBrush" Color="#FFFEF2F2"/>
-            <SolidColorBrush x:Key="InfoBrush" Color="#FF0F62FE"/>
+            <SolidColorBrush x:Key="InfoBrush" Color="#FF1262E2"/>
         </ResourceDictionary>
 
-        <!-- ════════════ 深色主题（Obsidian Studio） ════════════ -->
+        <!-- ════════════ 深色主题（Obsidian Slate · 抗晕光清晰配方） ════════════ -->
         <ResourceDictionary x:Key="Dark">
-            <!-- 表面与分割线 -->
-            <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FF111113"/>
-            <SolidColorBrush x:Key="ChromeBackgroundBrush" Color="#FF17171A"/>
-            <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FF111113"/>
-            <SolidColorBrush x:Key="PaneHeaderBackgroundBrush" Color="#FF151518"/>
-            <SolidColorBrush x:Key="CardBorderBrush" Color="#FF25252A"/>
-            <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#FF17171A"/>
-            <SolidColorBrush x:Key="SubtleControlBrush" Color="#FF1F1F24"/>
-            <SolidColorBrush x:Key="SubtleHoverBrush" Color="#FF292930"/>
-            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FF2E2E36"/>
-            <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#FF202026"/>
+            <!-- 表面层级与 1px 建筑细线 -->
+            <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FF16181D"/>
+            <SolidColorBrush x:Key="ChromeBackgroundBrush" Color="#FF111318"/>
+            <SolidColorBrush x:Key="CommandBarBackgroundBrush" Color="#FF1B1E25"/>
+            <SolidColorBrush x:Key="PaneHeaderBackgroundBrush" Color="#FF191C22"/>
+            <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FF1B1E25"/>
+            <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#FF1B1E25"/>
+            <SolidColorBrush x:Key="CardBorderBrush" Color="#FF272C37"/>
+            <SolidColorBrush x:Key="SubtleControlBrush" Color="#FF222732"/>
+            <SolidColorBrush x:Key="SubtleHoverBrush" Color="#FF2B3140"/>
+            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FF333A49"/>
+            <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#FF222733"/>
+            <SolidColorBrush x:Key="KbdBackgroundBrush" Color="#FF1D222C"/>
+            <SolidColorBrush x:Key="KbdBorderBrush" Color="#FF313847"/>
 
-            <!-- 文本层级 -->
-            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF2F2F5"/>
-            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFA1A1AA"/>
-            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF686873"/>
-            <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FF0B1220"/>
+            <!-- 文本层级（柔锐冷白 #E2E6EE，对比度 ~12.6:1，消除黑底白字边缘发光重影） -->
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFE2E6EE"/>
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FF9AA4B5"/>
+            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF6D7788"/>
+            <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFFFF"/>
 
-            <!-- 主 CTA（标准 Fluent 2 深色亮蓝） -->
-            <SolidColorBrush x:Key="AccentBrush" Color="#FF60CDFF"/>
-            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF77D5FF"/>
-            <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF4CC2FF"/>
-            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FF162533"/>
-            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FF243B53"/>
+            <!-- 主 CTA（沉稳光学钴蓝，与深色石板画布高质感融合，并同步覆写 WinUI 原生控件强调色） -->
+            <SolidColorBrush x:Key="AccentBrush" Color="#FF2678F2"/>
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF3B88F6"/>
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF1B64D4"/>
+            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#FF17263D"/>
+            <SolidColorBrush x:Key="AccentSubtleBorderBrush" Color="#FF26436E"/>
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF2678F2"/>
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF3B88F6"/>
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FF1B64D4"/>
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#E6FFFFFF"/>
 
             <!-- 交互状态色 -->
-            <SolidColorBrush x:Key="InteractiveAccentBrush" Color="#FF60CDFF"/>
-            <SolidColorBrush x:Key="InteractiveAccentSubtleBrush" Color="#FF162533"/>
+            <SolidColorBrush x:Key="InteractiveAccentBrush" Color="#FF5EB0FF"/>
+            <SolidColorBrush x:Key="InteractiveAccentSubtleBrush" Color="#FF182940"/>
 
-            <!-- 克制语义状态色 -->
-            <SolidColorBrush x:Key="SuccessBrush" Color="#FF4ADE80"/>
+            <!-- 语义状态色 -->
+            <SolidColorBrush x:Key="SuccessBrush" Color="#FF34D399"/>
             <SolidColorBrush x:Key="WarningBrush" Color="#FFFBBF24"/>
             <SolidColorBrush x:Key="DangerBrush" Color="#FFF87171"/>
             <SolidColorBrush x:Key="DangerSubtleBrush" Color="#FF2D1B1E"/>
-            <SolidColorBrush x:Key="InfoBrush" Color="#FF60A5FA"/>
+            <SolidColorBrush x:Key="InfoBrush" Color="#FF5EB0FF"/>
         </ResourceDictionary>
 
     </ResourceDictionary.ThemeDictionaries>

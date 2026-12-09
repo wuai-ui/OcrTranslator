@@ -20,6 +20,7 @@ namespace OcrTranslator.Views
         private readonly StartupService _startup;
         private readonly ThemeService _theme;
         private readonly OfflineModelManager _offlineModels;
+        private readonly HardwareAccelerationService _hwAccel;
         private readonly RapidOcrLocalEngine _rapidOcr;
         private readonly OpenAiCompatibleTranslator _openAiTranslator;
         private System.Threading.CancellationTokenSource _modelDownloadCts;
@@ -82,6 +83,7 @@ namespace OcrTranslator.Views
             _startup = App.Services.GetService<StartupService>();
             _theme = App.Services.GetService<ThemeService>();
             _offlineModels = App.Services.GetService<OfflineModelManager>();
+            _hwAccel = App.Services.GetService<HardwareAccelerationService>();
             _rapidOcr = App.Services.GetService<RapidOcrLocalEngine>();
             _openAiTranslator = App.Services.GetService<OpenAiCompatibleTranslator>();
             Vm = new SettingsViewModel();
@@ -90,6 +92,13 @@ namespace OcrTranslator.Views
 
             // 极简纯色分层表面（去毛玻璃） + 主题同步
             if (this.Content is FrameworkElement root) _theme.ApplyTo(root);
+
+            try
+            {
+                var icoPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
+                if (System.IO.File.Exists(icoPath)) this.AppWindow.SetIcon(icoPath);
+            }
+            catch { }
 
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
@@ -185,13 +194,16 @@ namespace OcrTranslator.Views
             _isLoading = true;
             SelectComboByTag(OcrProviderComboBox, _settings.OcrProvider, "auto");
             SelectComboByTag(OfflineTierComboBox, _settings.OfflineOcrTier, OfflineModelManager.TierV5Mobile);
+            SelectComboByTag(OfflineAccelComboBox, _settings.OfflineAccelMode, HardwareAccelerationService.ModeAuto);
             SelectComboByTag(TranslateProviderComboBox, _settings.TranslateProvider, "baidu");
             if (BaiduOfflineLayoutSwitch != null) BaiduOfflineLayoutSwitch.IsOn = _settings.BaiduUseOfflineLayout;
             _isLoading = false;
             RefreshOfflineModelStatus();
+            RefreshHwAccelStatus();
 
             OpenAiBaseUrlBox.Text = _settings.OpenAiBaseUrl;
             OpenAiModelBox.Text = _settings.OpenAiModel;
+            OpenAiVisionBaseUrlBox.Text = _settings.OpenAiVisionBaseUrl;
             OpenAiVisionModelBox.Text = _settings.OpenAiVisionModel;
             OpenAiApiKeyBox.Password = _settings.OpenAiApiKey;
 
@@ -593,6 +605,52 @@ namespace OcrTranslator.Views
             RefreshOfflineModelStatus();
         }
 
+        private string GetSelectedAccelMode()
+            => (OfflineAccelComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? HardwareAccelerationService.ModeAuto;
+
+        private void RefreshHwAccelStatus()
+        {
+            if (HwAccelStatusText == null || _hwAccel == null) return;
+            HwAccelStatusText.Text = _hwAccel.GetHardwareSummary(GetSelectedAccelMode());
+        }
+
+        private void OfflineAccelComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isLoading) return;
+            RefreshHwAccelStatus();
+        }
+
+        private async void PrepareGpuEpBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (_hwAccel == null) return;
+            PrepareGpuEpBtn.IsEnabled = false;
+            HwAccelStatusText.Text = "正在检测并准备 Windows ML 显卡加速插件…";
+            try
+            {
+                var progress = new Progress<string>(msg => DispatcherQueue.TryEnqueue(() => HwAccelStatusText.Text = msg));
+                string result = await _hwAccel.EnsureCertifiedProvidersAsync(progress);
+                _rapidOcr.ResetSession();
+                HwAccelStatusText.Text = $"{result} · {_hwAccel.GetHardwareSummary(GetSelectedAccelMode())}";
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Settings", $"准备 GPU 加速插件失败: {ex.Message}");
+                HwAccelStatusText.Text = $"准备失败（不影响 CPU 使用）：{ex.Message}";
+            }
+            finally
+            {
+                PrepareGpuEpBtn.IsEnabled = true;
+            }
+        }
+
+        private void OllamaVisionPreset_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.Tag is not string modelName) return;
+            OpenAiVisionBaseUrlBox.Text = "http://127.0.0.1:11434/v1";
+            OpenAiVisionModelBox.Text = modelName;
+            OpenAiTestResultText.Text = $"已填充本地 Ollama 视觉模型预设：{modelName}（请先在本机执行 ollama pull {modelName}，点「保存并应用」后即可在主界面选用「公式/排版 (视觉模型)」）";
+        }
+
         private async void TestOpenAiBtn_Click(object sender, RoutedEventArgs e)
         {
             TestOpenAiBtn.IsEnabled = false;
@@ -629,6 +687,12 @@ namespace OcrTranslator.Views
                 _settings.OfflineOcrTier = newTier;
                 _rapidOcr.ResetSession();
             }
+            string newAccel = GetSelectedAccelMode();
+            if (_settings.OfflineAccelMode != newAccel)
+            {
+                _settings.OfflineAccelMode = newAccel;
+                _rapidOcr.ResetSession();
+            }
             if (TranslateProviderComboBox.SelectedItem is ComboBoxItem transProv && transProv.Tag != null)
                 _settings.TranslateProvider = transProv.Tag.ToString();
             if (BaiduOfflineLayoutSwitch != null)
@@ -636,6 +700,7 @@ namespace OcrTranslator.Views
 
             _settings.OpenAiBaseUrl = OpenAiBaseUrlBox.Text;
             _settings.OpenAiModel = OpenAiModelBox.Text;
+            _settings.OpenAiVisionBaseUrl = OpenAiVisionBaseUrlBox.Text;
             _settings.OpenAiVisionModel = OpenAiVisionModelBox.Text;
             _settings.OpenAiApiKey = OpenAiApiKeyBox.Password;
 

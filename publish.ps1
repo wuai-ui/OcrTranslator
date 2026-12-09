@@ -1,4 +1,4 @@
-﻿# BabelLens v6.23 一键打包脚本（本地）
+﻿# BabelLens v6.24 一键打包脚本（本地）
 # 产出框架依赖的 x64 发布包（目标机需 .NET 10 Desktop Runtime + Windows App SDK 2.5 Runtime）
 $ErrorActionPreference = "Stop"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
@@ -37,7 +37,7 @@ if (Test-Path $rtDir) {
     Get-ChildItem $rtDir -Directory | Where-Object { $_.Name -notin @("win-x64", "win") } | Remove-Item -Recurse -Force
 }
 New-Item -ItemType Directory -Path dist -Force | Out-Null
-$zip = Join-Path $scriptDir "dist\BabelLens_v6.23_x64.zip"
+$zip = Join-Path $scriptDir "dist\BabelLens_v6.24_x64.zip"
 Compress-Archive -Path "$publishDir\*" -DestinationPath $zip -Force
 
 Write-Host "[4/4] Done!" -ForegroundColor Green

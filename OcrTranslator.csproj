@@ -8,9 +8,9 @@
         <ApplicationTitle>BabelLens</ApplicationTitle>
         <ApplicationIcon>Assets\app.ico</ApplicationIcon>
         <!-- 版本号（exe 文件属性 / 安装信息 / 关于页统一） -->
-        <Version>6.23.0</Version>
-        <AssemblyVersion>6.23.0.0</AssemblyVersion>
-        <FileVersion>6.23.0.0</FileVersion>
+        <Version>6.24.0</Version>
+        <AssemblyVersion>6.24.0.0</AssemblyVersion>
+        <FileVersion>6.24.0.0</FileVersion>
         <Product>BabelLens</Product>
         <Company>by.ACCE</Company>
         <Platforms>x86;x64;ARM64</Platforms>

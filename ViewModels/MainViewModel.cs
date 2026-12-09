@@ -52,11 +52,19 @@ public partial class MainViewModel : ObservableObject
     /// <summary>翻译失败通知（错误消息走 View 层 InfoBar，不写入译文框）。</summary>
     public event Action<string>? TranslateFailed;
 
-    /// <summary>OCR 耗时徽章文本（如 "185 ms"）。</summary>
-    [ObservableProperty] public partial string OcrElapsed { get; set; }
+    /// <summary>OCR 耗时徽章文本（如 "本地 v4+v5 融合 · 185 ms"）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOcrElapsed))]
+    public partial string OcrElapsed { get; set; }
+
+    public bool HasOcrElapsed => !string.IsNullOrEmpty(OcrElapsed);
 
     /// <summary>翻译耗时徽章文本（如 "240 ms"）。</summary>
-    [ObservableProperty] public partial string TranslateElapsed { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTranslateElapsed))]
+    public partial string TranslateElapsed { get; set; }
+
+    public bool HasTranslateElapsed => !string.IsNullOrEmpty(TranslateElapsed);
 
     /// <summary>翻译方向徽章（如 "EN → ZH"）。</summary>
     [ObservableProperty]
@@ -66,10 +74,18 @@ public partial class MainViewModel : ObservableObject
     public bool HasTranslateDirection => !string.IsNullOrEmpty(TranslateDirection);
 
     /// <summary>原文字数统计。</summary>
-    [ObservableProperty] public partial string OriginalStats { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOriginalStats))]
+    public partial string OriginalStats { get; set; }
+
+    public bool HasOriginalStats => !string.IsNullOrEmpty(OriginalStats);
 
     /// <summary>译文字数统计。</summary>
-    [ObservableProperty] public partial string TranslatedStats { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTranslatedStats))]
+    public partial string TranslatedStats { get; set; }
+
+    public bool HasTranslatedStats => !string.IsNullOrEmpty(TranslatedStats);
 
     /// <summary>是否正在执行 OCR 识别（驱动原文栏内联进度条与取消条）。</summary>
     [ObservableProperty] public partial bool IsRecognizing { get; set; }

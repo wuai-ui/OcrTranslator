@@ -5,14 +5,14 @@
     xmlns:tb="using:H.NotifyIcon"
     Title="BabelLens">
 
-    <!-- 原生 Fluent 2 规范工作台：40px 纯净标题栏 + 50px 级联命令栏 + 1px 通栏宽裕双栏编辑区 + 30px 引擎状态底栏 -->
-    <Grid Background="{ThemeResource WindowBackgroundBrush}">
+    <!-- BabelLens Studio Craft 工作台：38px 品牌标题栏 + 48px 精工级联命令栏 + 1px 通栏编辑级双栏 + 28px 键帽状态底栏 -->
+    <Grid Background="{ThemeResource WindowBackgroundBrush}" UseLayoutRounding="True">
         <Grid.RowDefinitions>
-            <RowDefinition Height="40"/>
-            <RowDefinition Height="50"/>
+            <RowDefinition Height="38"/>
+            <RowDefinition Height="48"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="30"/>
+            <RowDefinition Height="28"/>
         </Grid.RowDefinitions>
 
         <!-- 系统托盘图标 -->
@@ -27,26 +27,57 @@
             </tb:TaskbarIcon.ContextFlyout>
         </tb:TaskbarIcon>
 
-        <!-- Row 0: 纯净窗口标题栏（矢量锐利标识 + 清晰原生字重，绝不混放业务按钮） -->
+        <!-- Row 0: 38px 品牌标题栏（深海曜石光学双弧新矢量 Logo + 真字重品牌字标 + 窗口控制） -->
         <Grid Grid.Row="0" Background="{ThemeResource ChromeBackgroundBrush}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <!-- 拖拽区：左侧矢量图标 + 原生清晰标题（不用模糊 32px PNG，也不用雅黑伪 SemiBold） -->
+            <!-- 拖拽区：左侧新品牌矢量 Logo + 清晰品牌名 -->
             <Grid x:Name="AppTitleBar" Grid.Column="0" Background="Transparent">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0" Spacing="9">
-                    <Border Width="20" Height="20" CornerRadius="5" Background="{ThemeResource AccentBrush}">
-                        <Viewbox Width="12" Height="12">
-                            <Canvas Width="16" Height="16">
-                                <Path Stroke="{ThemeResource TextOnAccentBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Data="M2,5.5 L2,3.5 C2,2.67 2.67,2 3.5,2 L5.5,2 M10.5,2 L12.5,2 C13.33,2 14,2.67 14,3.5 L14,5.5 M14,10.5 L14,12.5 C14,13.33 13.33,14 12.5,14 L10.5,14 M5.5,14 L3.5,14 C2.67,14 2,13.33 2,12.5 L2,10.5"/>
-                                <Ellipse Canvas.Left="6" Canvas.Top="6" Width="4" Height="4" Fill="{ThemeResource TextOnAccentBrush}"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0" Spacing="9">
+                    <!-- BabelLens 全新矢量标识（与 app.ico 100% 同构：深海曜石底盘 + 双弧裂像光环 + 中央光学星钻） -->
+                    <Border Width="20" Height="20" CornerRadius="5" BorderThickness="1" BorderBrush="#408CC4FF">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#FF1A2D54" Offset="0"/>
+                                <GradientStop Color="#FF0E182E" Offset="0.55"/>
+                                <GradientStop Color="#FF090F1E" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Viewbox Width="14" Height="14">
+                            <Canvas Width="24" Height="24">
+                                <!-- 极细全环光学刻度轨 -->
+                                <Ellipse Canvas.Left="3.5" Canvas.Top="3.5" Width="17" Height="17"
+                                         Stroke="#3378B4FF" StrokeThickness="0.8"/>
+                                <!-- 左上捕光青白弧 -->
+                                <Path StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M 4.4,15.7 A 8.5,8.5 0 0 1 16.0,4.5">
+                                    <Path.Stroke>
+                                        <LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
+                                            <GradientStop Color="#FF58C6FF" Offset="0"/>
+                                            <GradientStop Color="#FFEEF8FF" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Path.Stroke>
+                                </Path>
+                                <!-- 右下折射钴青弧 -->
+                                <Path StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M 19.6,8.3 A 8.5,8.5 0 0 1 8.0,19.5">
+                                    <Path.Stroke>
+                                        <LinearGradientBrush StartPoint="1,0" EndPoint="0,1">
+                                            <GradientStop Color="#FF2C86FF" Offset="0"/>
+                                            <GradientStop Color="#FF68D4FF" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Path.Stroke>
+                                </Path>
+                                <!-- 中央光学四芒星钻 -->
+                                <Path Fill="#FFFFFFFF"
+                                      Data="M 12,7.1 Q 13.0,11.0 16.9,12 Q 13.0,13.0 12,16.9 Q 11.0,13.0 7.1,12 Q 11.0,11.0 12,7.1 Z"/>
                             </Canvas>
                         </Viewbox>
                     </Border>
-                    <TextBlock Text="BabelLens" FontSize="13.5" FontWeight="Medium"
+                    <TextBlock Text="BabelLens" FontFamily="{StaticResource BrandFontFamily}" FontSize="14" FontWeight="SemiBold"
                                Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>
@@ -79,21 +110,21 @@
             </StackPanel>
         </Grid>
 
-        <!-- Row 1: 标准统一命令栏（全部控件严格统一 32px 高度、6px 圆角与 Fluent 2 原生规范） -->
-        <Border Grid.Row="1" Background="{ThemeResource ChromeBackgroundBrush}"
+        <!-- Row 1: 48px 精工级联命令栏（独立表面分层 · 严格 32px 控件高度 · 13px 整数字号） -->
+        <Border Grid.Row="1" Background="{ThemeResource CommandBarBackgroundBrush}"
                 BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,1,0,1"
-                Padding="20,0">
+                Padding="18,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- 左侧：识别引擎 + 具体模型二级级联选择（与控制中心双向实时同步，截图由全局热键 Shift+S 触发） -->
+                <!-- 左侧：识别引擎 › 具体模型二级级联选择（与控制中心双向实时同步，截图由全局热键触发） -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
-                    <ComboBox x:Name="EngineComboBox" Height="32" MinWidth="124" CornerRadius="6" FontSize="13"
+                    <ComboBox x:Name="EngineComboBox" Height="32" MinWidth="122" CornerRadius="6" FontSize="13"
                               SelectionChanged="EngineComboBox_SelectionChanged"
-                              ToolTipService.ToolTip="选择 OCR 识别引擎（与设置页双向同步）">
+                              ToolTipService.ToolTip="选择 OCR 识别引擎（与控制中心双向同步）">
                         <ComboBoxItem Content="本地离线" Tag="rapid"/>
                         <ComboBoxItem Content="在线百度" Tag="baidu"/>
                         <ComboBoxItem Content="Windows 自带" Tag="windows"/>
@@ -102,23 +133,23 @@
 
                     <FontIcon Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
 
-                    <ComboBox x:Name="ModeComboBox" Height="32" MinWidth="216" CornerRadius="6" FontSize="13"
+                    <ComboBox x:Name="ModeComboBox" Height="32" MinWidth="220" CornerRadius="6" FontSize="13"
                               SelectionChanged="ModeComboBox_SelectionChanged"
-                              ToolTipService.ToolTip="选择当前引擎下的具体模型或识别模式（与设置页双向同步）"/>
+                              ToolTipService.ToolTip="选择当前引擎下的具体模型或识别模式（与控制中心双向同步）"/>
 
                     <CheckBox x:Name="OfflineLayoutCheckBox" Content="离线排版" MinWidth="0" Padding="6,0,0,0"
-                              FontSize="12.5" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="Collapsed"
+                              FontSize="13" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="Collapsed"
                               Checked="OfflineLayoutCheckBox_Changed" Unchecked="OfflineLayoutCheckBox_Changed"
                               ToolTipService.ToolTip="勾选：并发提取本地 2D 坐标并用百度高精度文字全量替换排版；不勾选：按百度默认原始输出"/>
                 </StackPanel>
 
-                <!-- 右侧：文本操作组（与左侧严格统一 32px 高度与标准规范） -->
+                <!-- 右侧：主操作组（精工钴蓝主 CTA + 原生朗读 SplitButton，严格对齐 32px 高） -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
                     <Button x:Name="TranslateButton" Style="{StaticResource PrimaryActionButton}"
                             Click="TranslateButton_Click" ToolTipService.ToolTip="翻译原文 (Ctrl+Enter)">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <FontIcon Glyph="&#xE8C1;" FontSize="13"/>
-                            <TextBlock Text="翻译" VerticalAlignment="Center"/>
+                            <TextBlock Text="翻译" FontSize="13" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
@@ -126,7 +157,7 @@
                                  Click="PlaySpeechSplitButton_Click" ToolTipService.ToolTip="朗读文本（点右侧箭头调整音色与导出 MP3）">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="11"/>
-                            <TextBlock x:Name="PlayText" Text="朗读" FontSize="12.5" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="PlayText" Text="朗读" FontSize="13" VerticalAlignment="Center"/>
                         </StackPanel>
                         <SplitButton.Flyout>
                             <Flyout Placement="BottomEdgeAlignedRight">
@@ -167,7 +198,7 @@
             </Grid>
         </Border>
 
-        <!-- Row 2: 通栏 1px 细线双栏编辑工作台 -->
+        <!-- Row 2: 编辑级 1px 建筑细线双栏工作台 -->
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
@@ -178,29 +209,34 @@
             <!-- 左栏：原文 -->
             <Grid Grid.Column="0" Background="{ThemeResource WindowBackgroundBrush}">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="40"/>
+                    <RowDefinition Height="38"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- 左栏头 -->
+                <!-- 左栏头（真 Bold 清晰标题 + 按需显示的紧凑统计胶囊 + Tabular 等宽对齐耗时） -->
                 <Border Grid.Row="0" Background="{ThemeResource PaneHeaderBackgroundBrush}"
                         BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1"
-                        Padding="22,0,12,0">
+                        Padding="24,0,12,0">
                     <Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Left">
-                            <TextBlock Text="原文" FontSize="13" FontWeight="Medium"
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Left">
+                            <TextBlock Text="原文" FontSize="13" FontWeight="Bold"
                                        Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{x:Bind Vm.OriginalStats, Mode=OneWay}" FontSize="12"
-                                       Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{x:Bind Vm.OcrElapsed, Mode=OneWay}" FontSize="11.5"
-                                       FontFamily="{StaticResource MonospaceFontFamily}"
+                            <Border Style="{StaticResource MetricBadge}"
+                                    Visibility="{x:Bind Vm.HasOriginalStats, Mode=OneWay}">
+                                <TextBlock Text="{x:Bind Vm.OriginalStats, Mode=OneWay}" FontSize="11"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="{x:Bind Vm.OcrElapsed, Mode=OneWay}" FontSize="12"
+                                       Visibility="{x:Bind Vm.HasOcrElapsed, Mode=OneWay}"
+                                       Typography.NumeralAlignment="Tabular"
                                        Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right">
                             <Button x:Name="LeftFontBtn" Style="{StaticResource GhostIconButton}"
-                                    ToolTipService.ToolTip="切换原文字体">
+                                    ToolTipService.ToolTip="字体与字号设置">
                                 <FontIcon Glyph="&#xE8D2;" FontSize="12"/>
                                 <Button.Flyout><MenuFlyout x:Name="LeftFontFlyout"/></Button.Flyout>
                             </Button>
@@ -219,7 +255,7 @@
                 <!-- 内联 OCR 进度条与真取消栏 -->
                 <StackPanel Grid.Row="1" Visibility="{x:Bind Vm.IsRecognizing, Mode=OneWay}">
                     <ProgressBar IsIndeterminate="True" Height="2" Foreground="{ThemeResource InteractiveAccentBrush}"/>
-                    <Border Background="{ThemeResource AccentSubtleBrush}" Padding="18,6"
+                    <Border Background="{ThemeResource AccentSubtleBrush}" Padding="20,6"
                             BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1">
                         <Grid>
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -228,19 +264,29 @@
                                 <TextBlock Text="{x:Bind Vm.OcrStatusText, Mode=OneWay}" FontSize="12"
                                            Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
-                            <Button Content="取消 (ESC)" HorizontalAlignment="Right" Padding="8,2" FontSize="11"
+                            <Button Content="取消 (ESC)" HorizontalAlignment="Right" Padding="8,2" FontSize="12"
                                     CornerRadius="4" Background="Transparent" BorderBrush="{ThemeResource SubtleBorderBrush}"
                                     BorderThickness="1" Click="CancelOcrButton_Click"/>
                         </Grid>
                     </Border>
                 </StackPanel>
 
-                <!-- 原文编辑区（宽裕留白 22×16 + 15px 饱满字号） -->
+                <!-- 原文纸面级无边框编辑区（去悬停闪灰与聚焦粗底边 · 充裕 24×18 留白 · 整数清晰字号） -->
                 <TextBox Grid.Row="2" x:Name="OriginalTextBox" AcceptsReturn="True" TextWrapping="Wrap"
                          Text="{x:Bind Vm.OriginalText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          BorderThickness="0" Background="Transparent"
-                         Foreground="{ThemeResource TextPrimaryBrush}" FontSize="15" Padding="22,16"
-                         PlaceholderText="按快捷键 (Shift+S) 开始截图识别，也可直接粘贴文本…"/>
+                         Foreground="{ThemeResource TextPrimaryBrush}" FontSize="15" Padding="24,18"
+                         PlaceholderText="按快捷键 (Shift+S) 开始截图识别，也可直接粘贴文本…">
+                    <TextBox.Resources>
+                        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent"/>
+                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent"/>
+                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent"/>
+                        <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent"/>
+                        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent"/>
+                        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent"/>
+                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                    </TextBox.Resources>
+                </TextBox>
             </Grid>
 
             <!-- 中缝 1px 建筑细线 -->
@@ -249,7 +295,7 @@
             <!-- 右栏：译文 -->
             <Grid Grid.Column="2" Background="{ThemeResource WindowBackgroundBrush}">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="40"/>
+                    <RowDefinition Height="38"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
@@ -257,27 +303,32 @@
                 <!-- 右栏头 -->
                 <Border Grid.Row="0" Background="{ThemeResource PaneHeaderBackgroundBrush}"
                         BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1"
-                        Padding="22,0,12,0">
+                        Padding="24,0,12,0">
                     <Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Left">
-                            <TextBlock Text="译文" FontSize="13" FontWeight="Medium"
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Left">
+                            <TextBlock Text="译文" FontSize="13" FontWeight="Bold"
                                        Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                             <Button Style="{StaticResource DirectionPillButton}"
                                     Visibility="{x:Bind Vm.HasTranslateDirection, Mode=OneWay}"
                                     Click="ReverseDirectionButton_Click" ToolTipService.ToolTip="点击反转翻译方向并重译">
-                                <TextBlock Text="{x:Bind Vm.TranslateDirection, Mode=OneWay}" FontSize="11.5"
-                                           FontFamily="{StaticResource MonospaceFontFamily}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{x:Bind Vm.TranslateDirection, Mode=OneWay}" FontSize="11" FontWeight="SemiBold"
+                                           FontFamily="{StaticResource DefaultFontFamily}" VerticalAlignment="Center"/>
                             </Button>
-                            <TextBlock Text="{x:Bind Vm.TranslatedStats, Mode=OneWay}" FontSize="12"
-                                       Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{x:Bind Vm.TranslateElapsed, Mode=OneWay}" FontSize="11.5"
-                                       FontFamily="{StaticResource MonospaceFontFamily}"
+                            <Border Style="{StaticResource MetricBadge}"
+                                    Visibility="{x:Bind Vm.HasTranslatedStats, Mode=OneWay}">
+                                <TextBlock Text="{x:Bind Vm.TranslatedStats, Mode=OneWay}" FontSize="11"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="{x:Bind Vm.TranslateElapsed, Mode=OneWay}" FontSize="12"
+                                       Visibility="{x:Bind Vm.HasTranslateElapsed, Mode=OneWay}"
+                                       Typography.NumeralAlignment="Tabular"
                                        Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right">
                             <Button x:Name="RightFontBtn" Style="{StaticResource GhostIconButton}"
-                                    ToolTipService.ToolTip="切换译文字体">
+                                    ToolTipService.ToolTip="字体与字号设置">
                                 <FontIcon Glyph="&#xE8D2;" FontSize="12"/>
                                 <Button.Flyout><MenuFlyout x:Name="RightFontFlyout"/></Button.Flyout>
                             </Button>
@@ -298,37 +349,67 @@
                              Foreground="{ThemeResource InteractiveAccentBrush}"
                              Visibility="{x:Bind Vm.IsTranslating, Mode=OneWay}"/>
 
-                <!-- 译文编辑区（宽裕留白 22×16 + 15px 饱满字号） -->
+                <!-- 译文纸面级无边框编辑区 -->
                 <TextBox Grid.Row="2" x:Name="TranslatedTextBox" AcceptsReturn="True" TextWrapping="Wrap"
                          Text="{x:Bind Vm.TranslatedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          BorderThickness="0" Background="Transparent"
-                         Foreground="{ThemeResource TextPrimaryBrush}" FontSize="15" Padding="22,16"
-                         PlaceholderText="翻译结果将显示在这里 (Ctrl+Enter 手动翻译)…"/>
+                         Foreground="{ThemeResource TextPrimaryBrush}" FontSize="15" Padding="24,18"
+                         PlaceholderText="翻译结果将显示在这里 (Ctrl+Enter 手动翻译)…">
+                    <TextBox.Resources>
+                        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent"/>
+                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent"/>
+                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent"/>
+                        <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent"/>
+                        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent"/>
+                        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent"/>
+                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                    </TextBox.Resources>
+                </TextBox>
             </Grid>
         </Grid>
 
         <!-- 非侵入状态横幅 -->
-        <InfoBar x:Name="StatusInfoBar" Grid.Row="3" Margin="16,6,16,6"
+        <InfoBar x:Name="StatusInfoBar" Grid.Row="3" Margin="18,6,18,6"
                  IsOpen="False" IsClosable="True" CornerRadius="6"/>
 
-        <!-- 静默 30px 底部状态栏 -->
+        <!-- Row 4: 28px 精工底部状态栏（实时引擎入口 + 键帽式快捷键引导） -->
         <Border Grid.Row="4" Background="{ThemeResource ChromeBackgroundBrush}"
                 BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,1,0,0"
-                Padding="20,0">
+                Padding="18,0">
             <Grid>
                 <Button HorizontalAlignment="Left" VerticalAlignment="Center"
                         Background="Transparent" BorderThickness="0" Padding="4,2" CornerRadius="4"
-                        Click="SettingsButton_Click" ToolTipService.ToolTip="点击切换 OCR 模型或翻译引擎">
-                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        Click="SettingsButton_Click" ToolTipService.ToolTip="点击打开控制中心切换模型或翻译引擎">
+                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                         <Ellipse Width="6" Height="6" Fill="{ThemeResource SuccessBrush}" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="EngineStatusText" Text="离线 v4+v5 融合 · 谷歌翻译" FontSize="11"
+                        <TextBlock x:Name="EngineStatusText" Text="本地离线 · v4+v5 融合 · 谷歌免费翻译" FontSize="12"
                                    Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
 
-                <TextBlock x:Name="FooterShortcutText" HorizontalAlignment="Right" VerticalAlignment="Center"
-                           Text="Shift+S 截图  ·  Ctrl+Enter 翻译  ·  Ctrl+, 设置" FontSize="11"
-                           Foreground="{ThemeResource TextTertiaryBrush}"/>
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <Border Style="{StaticResource KbdBadge}">
+                            <TextBlock x:Name="OcrHotkeyKbdText" Text="Shift+S" FontSize="11"
+                                       Foreground="{ThemeResource TextSecondaryBrush}"/>
+                        </Border>
+                        <TextBlock Text="截图" FontSize="11" Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <Border Style="{StaticResource KbdBadge}">
+                            <TextBlock Text="Ctrl+Enter" FontSize="11"
+                                       Foreground="{ThemeResource TextSecondaryBrush}"/>
+                        </Border>
+                        <TextBlock Text="翻译" FontSize="11" Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <Border Style="{StaticResource KbdBadge}">
+                            <TextBlock Text="Ctrl+," FontSize="11"
+                                       Foreground="{ThemeResource TextSecondaryBrush}"/>
+                        </Border>
+                        <TextBlock Text="设置" FontSize="11" Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
             </Grid>
         </Border>
 

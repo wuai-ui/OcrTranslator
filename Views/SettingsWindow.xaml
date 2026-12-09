@@ -6,7 +6,7 @@
     xmlns:vm="using:OcrTranslator.ViewModels"
     Title="BabelLens - 控制中心">
 
-    <Grid Background="{ThemeResource WindowBackgroundBrush}">
+    <Grid Background="{ThemeResource WindowBackgroundBrush}" UseLayoutRounding="True">
         <Grid.RowDefinitions>
             <RowDefinition Height="38"/>
             <RowDefinition Height="*"/>
@@ -16,8 +16,29 @@
         <Border Grid.Row="0" Background="{ThemeResource ChromeBackgroundBrush}"
                 BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1">
             <Grid x:Name="AppTitleBar" Background="Transparent">
-                <TextBlock Text="控制中心" VerticalAlignment="Center" Margin="14,0,0,0"
-                           FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0" Spacing="9">
+                    <Border Width="18" Height="18" CornerRadius="4" BorderThickness="1" BorderBrush="#408CC4FF">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#FF1A2D54" Offset="0"/>
+                                <GradientStop Color="#FF090F1E" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Viewbox Width="12" Height="12">
+                            <Canvas Width="24" Height="24">
+                                <Path Stroke="#FFD8F0FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M 4.4,15.7 A 8.5,8.5 0 0 1 16.0,4.5"/>
+                                <Path Stroke="#FF4BA6FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M 19.6,8.3 A 8.5,8.5 0 0 1 8.0,19.5"/>
+                                <Path Fill="#FFFFFFFF"
+                                      Data="M 12,7.1 Q 13.0,11.0 16.9,12 Q 13.0,13.0 12,16.9 Q 11.0,13.0 7.1,12 Q 11.0,11.0 12,7.1 Z"/>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                    <TextBlock Text="BabelLens" FontFamily="{StaticResource BrandFontFamily}" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{ThemeResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="· 控制中心" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -52,7 +73,7 @@
 
                     <!-- 系统设置 -->
                     <StackPanel x:Name="SystemPanel" Visibility="Visible" Spacing="12">
-                        <TextBlock Text="系统设置" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="系统设置" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
 
                         <controls:SettingsCard Header="外观主题"
                                                Description="切换即时生效并记忆；跟随系统时随 Windows 亮/暗自动切换">
@@ -81,7 +102,7 @@
 
                     <!-- API 与引擎配置 -->
                     <StackPanel x:Name="ApiPanel" Visibility="Collapsed" Spacing="12">
-                        <TextBlock Text="引擎与密钥配置" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="引擎与密钥配置" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
 
                         <controls:SettingsCard Header="OCR 识别引擎"
                                                Description="按速度、精度与联网需求自由切换；主界面下拉模式将自动随引擎精简">
@@ -94,13 +115,15 @@
                         </controls:SettingsCard>
 
                         <controls:SettingsCard Header="本地离线模型"
-                                               Description="速度与精度取舍（ModelScope 国内源；融合版使用 v4 紧框检测 + v5 高精识别）">
+                                               Description="速度与精度取舍（ModelScope 国内源；Server 与 v6 顶配建议有独立显卡时开启 GPU 加速）">
                             <StackPanel Spacing="8">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <ComboBox x:Name="OfflineTierComboBox" Width="290" SelectionChanged="OfflineTierComboBox_SelectionChanged">
+                                    <ComboBox x:Name="OfflineTierComboBox" Width="300" SelectionChanged="OfflineTierComboBox_SelectionChanged">
                                         <ComboBoxItem Content="v4 Det + v5 Rec 融合（20M·表格/小字优化·推荐）" Tag="v5-mobile"/>
+                                        <ComboBoxItem Content="v4 Det + v5 Server 高精（83M·顶配中文·建议GPU）" Tag="v5-server"/>
                                         <ComboBoxItem Content="PP-OCRv6 Tiny（6M·超轻·精度略低）" Tag="v6-tiny"/>
                                         <ComboBoxItem Content="PP-OCRv6 Small（31M·~650ms·50语）" Tag="v6-small"/>
+                                        <ComboBoxItem Content="PP-OCRv6 Medium（138M·50语顶配·建议GPU）" Tag="v6-medium"/>
                                     </ComboBox>
                                     <Button x:Name="DownloadModelBtn" Content="下载模型" Click="DownloadModelBtn_Click"
                                             Background="{ThemeResource AccentBrush}" Foreground="{ThemeResource TextOnAccentBrush}"
@@ -109,6 +132,23 @@
                                             CornerRadius="6" Padding="8,5"/>
                                 </StackPanel>
                                 <TextBlock x:Name="OfflineModelStatusText" Text="状态检查中…" FontSize="12"
+                                           Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard Header="离线推理加速（GPU / CPU）"
+                                               Description="借助 Windows ML 动态硬件加速（零安装包增重 · 通吃 N/A/I 显卡）；无独显或异常时自动静默回退 CPU">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <ComboBox x:Name="OfflineAccelComboBox" Width="300" SelectionChanged="OfflineAccelComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="智能（独显自动 GPU · 无独显走 CPU · 推荐）" Tag="auto"/>
+                                        <ComboBoxItem Content="优先 GPU（含核显 · 失败自动回退 CPU）" Tag="gpu"/>
+                                        <ComboBoxItem Content="仅 CPU（固定多线程 CPU 推理）" Tag="cpu"/>
+                                    </ComboBox>
+                                    <Button x:Name="PrepareGpuEpBtn" Content="检测/准备 GPU 插件" Click="PrepareGpuEpBtn_Click"
+                                            CornerRadius="6" Padding="10,5"/>
+                                </StackPanel>
+                                <TextBlock x:Name="HwAccelStatusText" Text="正在检测本机硬件…" FontSize="12"
                                            Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </controls:SettingsCard>
@@ -142,7 +182,28 @@
                                             <TextBox Grid.Column="0" x:Name="OpenAiModelBox" PlaceholderText="deepseek-flash / gemini-2.5-flash-lite" Header="翻译模型"/>
                                             <PasswordBox Grid.Column="1" x:Name="OpenAiApiKeyBox" PlaceholderText="API Key（本地 Ollama 可留空）" Header="API Key" PasswordRevealMode="Peek"/>
                                         </Grid>
-                                        <TextBox x:Name="OpenAiVisionModelBox" PlaceholderText="如 gemini-2.5-flash / Qwen2.5-VL（留空则复用上方翻译模型）" Header="视觉模型（公式/排版 OCR 专用，可选）"/>
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" x:Name="OpenAiVisionBaseUrlBox" PlaceholderText="留空复用上方翻译地址；本地填 http://127.0.0.1:11434/v1" Header="视觉模型独立 Base URL（可选）"/>
+                                            <TextBox Grid.Column="1" x:Name="OpenAiVisionModelBox" PlaceholderText="如本地 glm-ocr / paddleocr-vl 或云端 gemini-2.5-flash" Header="视觉模型（公式/排版 OCR 专用）"/>
+                                        </Grid>
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="独显本地离线 VLM 快捷预设（搭配本机 Ollama，不影响上方云端翻译配置）：" FontSize="12"
+                                                       Foreground="{ThemeResource TextSecondaryBrush}"/>
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Button Content="GLM-OCR (0.9B)" Tag="glm-ocr" Click="OllamaVisionPreset_Click"
+                                                        CornerRadius="5" Padding="10,4" FontSize="12"/>
+                                                <Button Content="PaddleOCR-VL (0.9B)" Tag="paddleocr-vl" Click="OllamaVisionPreset_Click"
+                                                        CornerRadius="5" Padding="10,4" FontSize="12"/>
+                                                <Button Content="DeepSeek-OCR (3B)" Tag="deepseek-ocr" Click="OllamaVisionPreset_Click"
+                                                        CornerRadius="5" Padding="10,4" FontSize="12"/>
+                                                <Button Content="Qwen2.5-VL (3B)" Tag="qwen2.5vl:3b" Click="OllamaVisionPreset_Click"
+                                                        CornerRadius="5" Padding="10,4" FontSize="12"/>
+                                            </StackPanel>
+                                        </StackPanel>
                                         <StackPanel Orientation="Horizontal" Spacing="10">
                                             <Button x:Name="TestOpenAiBtn" Content="测试翻译连接" Click="TestOpenAiBtn_Click"
                                                     CornerRadius="6" Padding="12,5"/>
@@ -180,7 +241,7 @@
 
                     <!-- 快捷键配置 -->
                     <StackPanel x:Name="HotkeyPanel" Visibility="Collapsed" Spacing="12">
-                        <TextBlock Text="快捷键配置" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="快捷键配置" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
 
                         <controls:SettingsCard Header="OCR 截图识别" Description="全局热键，按下后进入选区截图">
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -202,7 +263,7 @@
 
                     <!-- OCR 模式管理 -->
                     <StackPanel x:Name="OcrModePanel" Visibility="Collapsed" Spacing="12">
-                        <TextBlock Text="OCR 模式" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="OCR 模式" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
 
                         <controls:SettingsCard Header="默认识别模式" Description="OCR 截图识别时默认使用">
                             <ComboBox x:Name="DefaultOcrModeComboBox" MinWidth="200"/>
@@ -236,7 +297,7 @@
 
                     <!-- 字体配置 -->
                     <StackPanel x:Name="FontPanel" Visibility="Collapsed" Spacing="12">
-                        <TextBlock Text="字体配置" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="字体配置" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
                         <TextBlock Text="开关控制哪些字体显示在主界面的字体选择菜单中" FontSize="12" Foreground="{ThemeResource TextSecondaryBrush}"/>
 
                         <TextBox x:Name="FontSearchBox" PlaceholderText="搜索字体…" MaxWidth="320" HorizontalAlignment="Left"
@@ -264,11 +325,11 @@
 
                     <!-- 关于 -->
                     <StackPanel x:Name="AboutPanel" Visibility="Collapsed" Spacing="12">
-                        <TextBlock Text="关于 BabelLens" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="关于 BabelLens" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" Margin="0,0,0,4"/>
                         <controls:SettingsCard Header="版本" Description=".NET 10 + WinUI 3 + Windows App SDK 2.5">
-                            <TextBlock Text="v6.23" FontSize="14" Foreground="{ThemeResource TextPrimaryBrush}"/>
+                            <TextBlock Text="v6.24" FontSize="14" Foreground="{ThemeResource TextPrimaryBrush}"/>
                         </controls:SettingsCard>
-                        <controls:SettingsCard Header="架构" Description="极简纯色分层 + 物理像素直通截图 + 多引擎路由（云端/离线）">
+                        <controls:SettingsCard Header="界面与排版" Description="Ink &amp; Slate 抗晕光纯色分层 · 96 DPI 整数像素清晰字体引擎 · 物理像素直通截图">
                             <TextBlock Text="by.ACCE" FontSize="13" Foreground="{ThemeResource TextSecondaryBrush}"/>
                         </controls:SettingsCard>
                     </StackPanel>
