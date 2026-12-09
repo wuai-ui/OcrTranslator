@@ -115,10 +115,11 @@
                         </controls:SettingsCard>
 
                         <controls:SettingsCard Header="本地离线模型"
-                                               Description="速度与精度取舍（ModelScope 国内源；Server 与 v6 顶配建议有独立显卡时开启 GPU 加速）">
-                            <StackPanel Spacing="8">
+                                               Description="速度与精度取舍（ModelScope 国内源；Server 与 v6 顶配建议有独立显卡时开启 GPU 加速）"
+                                               ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+                            <StackPanel Spacing="8" Margin="0,4,0,0">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <ComboBox x:Name="OfflineTierComboBox" Width="300" SelectionChanged="OfflineTierComboBox_SelectionChanged">
+                                    <ComboBox x:Name="OfflineTierComboBox" Width="340" SelectionChanged="OfflineTierComboBox_SelectionChanged">
                                         <ComboBoxItem Content="v4 Det + v5 Rec 融合（20M·表格/小字优化·推荐）" Tag="v5-mobile"/>
                                         <ComboBoxItem Content="v4 Det + v5 Server 高精（83M·顶配中文·建议GPU）" Tag="v5-server"/>
                                         <ComboBoxItem Content="PP-OCRv6 Tiny（6M·超轻·精度略低）" Tag="v6-tiny"/>
@@ -127,9 +128,9 @@
                                     </ComboBox>
                                     <Button x:Name="DownloadModelBtn" Content="下载模型" Click="DownloadModelBtn_Click"
                                             Background="{ThemeResource AccentBrush}" Foreground="{ThemeResource TextOnAccentBrush}"
-                                            CornerRadius="6" Padding="10,5"/>
+                                            CornerRadius="6" Padding="12,5"/>
                                     <Button x:Name="DeleteModelBtn" Content="清理" Click="DeleteModelBtn_Click"
-                                            CornerRadius="6" Padding="8,5"/>
+                                            CornerRadius="6" Padding="10,5"/>
                                 </StackPanel>
                                 <TextBlock x:Name="OfflineModelStatusText" Text="状态检查中…" FontSize="12"
                                            Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap"/>
@@ -137,16 +138,17 @@
                         </controls:SettingsCard>
 
                         <controls:SettingsCard Header="离线推理加速（GPU / CPU）"
-                                               Description="借助 Windows ML 动态硬件加速（零安装包增重 · 通吃 N/A/I 显卡）；无独显或异常时自动静默回退 CPU">
-                            <StackPanel Spacing="8">
+                                               Description="借助 Windows ML 动态硬件加速（零安装包增重 · 通吃 N/A/I 显卡）；无独显或异常时自动静默回退 CPU"
+                                               ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+                            <StackPanel Spacing="8" Margin="0,4,0,0">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <ComboBox x:Name="OfflineAccelComboBox" Width="300" SelectionChanged="OfflineAccelComboBox_SelectionChanged">
+                                    <ComboBox x:Name="OfflineAccelComboBox" Width="340" SelectionChanged="OfflineAccelComboBox_SelectionChanged">
                                         <ComboBoxItem Content="智能（独显自动 GPU · 无独显走 CPU · 推荐）" Tag="auto"/>
                                         <ComboBoxItem Content="优先 GPU（含核显 · 失败自动回退 CPU）" Tag="gpu"/>
                                         <ComboBoxItem Content="仅 CPU（固定多线程 CPU 推理）" Tag="cpu"/>
                                     </ComboBox>
                                     <Button x:Name="PrepareGpuEpBtn" Content="检测/准备 GPU 插件" Click="PrepareGpuEpBtn_Click"
-                                            CornerRadius="6" Padding="10,5"/>
+                                            CornerRadius="6" Padding="12,5"/>
                                 </StackPanel>
                                 <TextBlock x:Name="HwAccelStatusText" Text="正在检测本机硬件…" FontSize="12"
                                            Foreground="{ThemeResource TextSecondaryBrush}" TextWrapping="Wrap"/>
