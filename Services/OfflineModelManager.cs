@@ -17,8 +17,10 @@ namespace OcrTranslator.Services;
 public sealed class OfflineModelManager
 {
     public const string TierV5Mobile = "v5-mobile";
+    public const string TierV5Server = "v5-server";
     public const string TierV6Tiny = "v6-tiny";
     public const string TierV6Small = "v6-small";
+    public const string TierV6Medium = "v6-medium";
 
     private const string ModelScopeBase = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0";
 
@@ -35,9 +37,13 @@ public sealed class OfflineModelManager
 
     public sealed record ModelPaths(string DetPath, string ClsPath, string RecPath, string DictPath);
 
-    /// <summary>规范化档位标识：兼容旧配置（small -> v6-small；纯 CPU 过慢的 medium 自动迁移至 v5-mobile）。</summary>
+    /// <summary>规范化档位标识：兼容旧配置，支持 v5-mobile / v5-server / v6-tiny / v6-small / v6-medium。</summary>
     public static string NormalizeTier(string? tier)
     {
+        if (string.Equals(tier, TierV5Server, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(tier, "server", StringComparison.OrdinalIgnoreCase))
+            return TierV5Server;
+
         if (string.Equals(tier, TierV6Tiny, StringComparison.OrdinalIgnoreCase)
             || string.Equals(tier, "tiny", StringComparison.OrdinalIgnoreCase))
             return TierV6Tiny;
@@ -46,20 +52,28 @@ public sealed class OfflineModelManager
             || string.Equals(tier, "small", StringComparison.OrdinalIgnoreCase))
             return TierV6Small;
 
+        if (string.Equals(tier, TierV6Medium, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(tier, "medium", StringComparison.OrdinalIgnoreCase))
+            return TierV6Medium;
+
         return TierV5Mobile;
     }
 
     public static string GetDisplayName(string? tier) => NormalizeTier(tier) switch
     {
+        TierV5Server => "v4+v5 高精 Server",
         TierV6Tiny => "PP-OCRv6 超轻",
         TierV6Small => "PP-OCRv6 多语",
+        TierV6Medium => "PP-OCRv6 顶配多语",
         _ => "v4+v5 融合离线",
     };
 
     public static string GetTierDirectory(string? tier) => NormalizeTier(tier) switch
     {
+        TierV5Server => Path.Combine(ModelsBaseDir, "v5-server"),
         TierV6Tiny => Path.Combine(ModelsBaseDir, "v6-tiny"),
         TierV6Small => Path.Combine(ModelsBaseDir, "v6"),
+        TierV6Medium => Path.Combine(ModelsBaseDir, "v6-medium"),
         _ => Path.Combine(ModelsBaseDir, "v5"),
     };
 
@@ -67,6 +81,55 @@ public sealed class OfflineModelManager
     public static IReadOnlyList<ModelFileSpec> GetFileSpecs(string? tier)
     {
         string norm = NormalizeTier(tier);
+        if (norm == TierV5Server)
+        {
+            // 高精融合档（约 83 MB，建议独显 GPU 加速）：
+            // 保留 v4_det_mobile 对 12-14px 表格与细小 UI 字体的紧框检测优势，搭配顶配 PP-OCRv5 Server 识别头显著提升复杂汉字、模糊小字与易混英数准确率。
+            return new[]
+            {
+                new ModelFileSpec(
+                    "ch_PP-OCRv4_det_mobile.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv4/det/ch_PP-OCRv4_det_mobile.onnx",
+                    100_000),
+                new ModelFileSpec(
+                    "ch_PP-OCRv5_rec_server.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv5/rec/ch_PP-OCRv5_rec_server.onnx",
+                    1_000_000),
+                new ModelFileSpec(
+                    "ppocrv5_dict.txt",
+                    $"{ModelScopeBase}/paddle/PP-OCRv5/rec/ch_PP-OCRv5_rec_server/ppocrv5_dict.txt",
+                    10_000),
+                new ModelFileSpec(
+                    "ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv5/cls/ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx",
+                    100_000),
+            };
+        }
+
+        if (norm == TierV6Medium)
+        {
+            // PP-OCRv6 顶配多语档（约 138 MB，50 语高精度，建议独显 GPU 加速）
+            return new[]
+            {
+                new ModelFileSpec(
+                    "PP-OCRv6_det_medium.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv6/det/PP-OCRv6_det_medium.onnx",
+                    500_000),
+                new ModelFileSpec(
+                    "PP-OCRv6_rec_medium.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv6/rec/PP-OCRv6_rec_medium.onnx",
+                    1_000_000),
+                new ModelFileSpec(
+                    "ppocrv6_medium_dict.txt",
+                    $"{ModelScopeBase}/paddle/PP-OCRv6/rec/PP-OCRv6_rec_medium/ppocrv6_dict.txt",
+                    10_000),
+                new ModelFileSpec(
+                    "ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx",
+                    $"{ModelScopeBase}/onnx/PP-OCRv5/cls/ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx",
+                    100_000),
+            };
+        }
+
         if (norm == TierV6Tiny)
         {
             return new[]
@@ -169,8 +232,10 @@ public sealed class OfflineModelManager
         if (!IsReady(norm))
             return norm switch
             {
+                TierV5Server => "未下载（约 83 MB · v4 紧框 + v5 Server 顶配识别 · 建议 GPU）",
                 TierV6Tiny => "未下载（约 6 MB · 超轻极快）",
                 TierV6Small => "未下载（约 31 MB · 50 语高精度）",
+                TierV6Medium => "未下载（约 138 MB · 50 语顶配精度 · 建议 GPU）",
                 _ => "未下载（约 20.5 MB · v4 检测 + v5 识别，表格/小字优化）",
             };
 
@@ -182,8 +247,10 @@ public sealed class OfflineModelManager
         }
         string detail = norm switch
         {
+            TierV5Server => "检测 ch_PP-OCRv4_det + 识别 ch_PP-OCRv5_rec_server",
             TierV6Tiny => "PP-OCRv6_det_tiny + rec_tiny",
             TierV6Small => "PP-OCRv6_det_small + rec_small",
+            TierV6Medium => "PP-OCRv6_det_medium + rec_medium",
             _ => "检测 ch_PP-OCRv4_det + 识别 ch_PP-OCRv5_rec",
         };
         return $"已就绪（{total / (1024.0 * 1024.0):F1} MB · {detail}）";

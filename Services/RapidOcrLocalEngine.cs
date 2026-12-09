@@ -21,21 +21,28 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
 {
     private readonly SettingsService _settings;
     private readonly OfflineModelManager _models;
+    private readonly HardwareAccelerationService _hwAccel;
     private readonly SemaphoreSlim _initLock = new(1, 1);
 
     private RapidOcr? _engine;
     private string? _loadedTier;
+    private string? _loadedAccelMode;
+    private bool _usingGpu;
+    private string _activeBackend = "CPU";
     private bool _disposed;
 
     public event Action<string>? StatusChanged;
 
-    public RapidOcrLocalEngine(SettingsService settings, OfflineModelManager models)
+    public RapidOcrLocalEngine(SettingsService settings, OfflineModelManager models, HardwareAccelerationService hwAccel)
     {
         _settings = settings;
         _models = models;
+        _hwAccel = hwAccel;
     }
 
     public bool IsCurrentTierReady => _models.IsReady(_settings.OfflineOcrTier);
+    public bool IsUsingGpu => _usingGpu;
+    public string ActiveBackend => _activeBackend;
 
     public async Task WarmupIfReadyAsync(CancellationToken ct = default)
     {
@@ -60,6 +67,9 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             _engine?.Dispose();
             _engine = null;
             _loadedTier = null;
+            _loadedAccelMode = null;
+            _usingGpu = false;
+            _activeBackend = "CPU";
         }
         finally
         {
@@ -96,9 +106,10 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
         // 小图/窄选区自适应无振铃双线性放大 + 背景色边缘缓冲，避免 DBNet 在紧贴边缘或极窄长条上截断尾部/漏识别
         using var workBitmap = PreprocessForDetection(bitmap, out float scale, out int padX, out int padY);
 
-        int recParallelism = Math.Clamp(Environment.ProcessorCount / 4, 2, 4);
+        // GPU 推理使用单队列避免多行并行争抢设备锁；纯 CPU 保持原有 2..4 线程多行并行识别
+        int recParallelism = _usingGpu ? 1 : Math.Clamp(Environment.ProcessorCount / 4, 2, 4);
         RapidOcrOptions options;
-        if (_loadedTier == OfflineModelManager.TierV6Small || _loadedTier == OfflineModelManager.TierV6Tiny)
+        if (_loadedTier is OfflineModelManager.TierV6Small or OfflineModelManager.TierV6Tiny or OfflineModelManager.TierV6Medium)
         {
             int longSide = Math.Max(workBitmap.Width, workBitmap.Height);
             bool isLargeDense = longSide > 1400;
@@ -261,13 +272,18 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
     private async Task<RapidOcr> GetOrInitEngineAsync(CancellationToken ct)
     {
         string desiredTier = OfflineModelManager.NormalizeTier(_settings.OfflineOcrTier);
-        if (_engine != null && string.Equals(_loadedTier, desiredTier, StringComparison.OrdinalIgnoreCase))
+        string desiredAccel = HardwareAccelerationService.NormalizeMode(_settings.OfflineAccelMode);
+        if (_engine != null
+            && string.Equals(_loadedTier, desiredTier, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(_loadedAccelMode, desiredAccel, StringComparison.OrdinalIgnoreCase))
             return _engine;
 
         await _initLock.WaitAsync(ct);
         try
         {
-            if (_engine != null && string.Equals(_loadedTier, desiredTier, StringComparison.OrdinalIgnoreCase))
+            if (_engine != null
+                && string.Equals(_loadedTier, desiredTier, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(_loadedAccelMode, desiredAccel, StringComparison.OrdinalIgnoreCase))
                 return _engine;
 
             OfflineModelManager.ModelPaths paths;
@@ -282,16 +298,24 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             }
 
             ct.ThrowIfCancellationRequested();
+            if (desiredAccel != HardwareAccelerationService.ModeCpu)
+                await _hwAccel.RegisterReadyProvidersAsync(ct);
+
+            ct.ThrowIfCancellationRequested();
             StatusChanged?.Invoke($"正在加载本地 {OfflineModelManager.GetDisplayName(desiredTier)} 引擎…");
 
             _engine?.Dispose();
             _engine = null;
             _loadedTier = null;
+            _loadedAccelMode = null;
+            _usingGpu = false;
+            _activeBackend = "CPU";
 
             var basePreset = desiredTier switch
             {
                 OfflineModelManager.TierV6Tiny => RapidOcrModelSet.PPOCRv6Tiny,
                 OfflineModelManager.TierV6Small => RapidOcrModelSet.PPOCRv6Small,
+                OfflineModelManager.TierV6Medium => RapidOcrModelSet.PPOCRv6Medium,
                 _ => RapidOcrModelSet.PPOCRv5Latin,
             };
 
@@ -303,15 +327,38 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
                 KeysPath = paths.DictPath,
             };
 
-            var ocr = new RapidOcr();
             // 配合 RecMaxDegreeOfParallelism=2..4 并行识别多行文本，单会话设 1~2 线程避免核间抢占（多单元格表格耗时降约 40%）
             int threads = Environment.ProcessorCount >= 8 ? 2 : 1;
-            using var sessionOptions = RapidOcr.GetDefaultSessionOptions(threads);
-            await Task.Run(() => ocr.InitModels(modelSet, sessionOptions), ct);
+            var ocr = new RapidOcr();
+            bool usingGpu = false;
+            string backend = "CPU";
+
+            await Task.Run(() =>
+            {
+                using var sessionOptions = _hwAccel.CreateSessionOptions(desiredAccel, threads, out usingGpu, out backend);
+                try
+                {
+                    ocr.InitModels(modelSet, sessionOptions);
+                }
+                catch (Exception ex) when (usingGpu)
+                {
+                    // GPU 会话算子或驱动不兼容时，立即无感回退到纯 CPU 重新初始化
+                    Logger.Warn("RapidOcr", $"GPU({backend}) 加载 {desiredTier} 失败，自动回退 CPU: {ex.Message}");
+                    ocr.Dispose();
+                    ocr = new RapidOcr();
+                    usingGpu = false;
+                    backend = "CPU";
+                    using var cpuOpt = RapidOcr.GetDefaultSessionOptions(threads);
+                    ocr.InitModels(modelSet, cpuOpt);
+                }
+            }, ct);
 
             _engine = ocr;
             _loadedTier = desiredTier;
-            Logger.Info("RapidOcr", $"本地引擎 {desiredTier} 初始化完成，推理线程数={threads}");
+            _loadedAccelMode = desiredAccel;
+            _usingGpu = usingGpu;
+            _activeBackend = backend;
+            Logger.Info("RapidOcr", $"本地引擎 {desiredTier} 初始化完成，后端={backend}，GPU={usingGpu}，CPU线程={threads}");
             return _engine;
         }
         finally

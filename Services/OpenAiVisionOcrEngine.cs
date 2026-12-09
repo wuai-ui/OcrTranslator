@@ -30,13 +30,16 @@ public sealed class OpenAiVisionOcrEngine : IOcrEngine
     {
         if (imageBytes == null || imageBytes.Length == 0) return "";
 
-        string endpoint = LlmOutputCleaner.BuildChatCompletionsUrl(_settings.OpenAiBaseUrl);
+        string rawBaseUrl = string.IsNullOrWhiteSpace(_settings.OpenAiVisionBaseUrl)
+            ? _settings.OpenAiBaseUrl
+            : _settings.OpenAiVisionBaseUrl;
+        string endpoint = LlmOutputCleaner.BuildChatCompletionsUrl(rawBaseUrl);
         string model = string.IsNullOrWhiteSpace(_settings.OpenAiVisionModel)
             ? _settings.OpenAiModel.Trim()
             : _settings.OpenAiVisionModel.Trim();
 
         if (string.IsNullOrWhiteSpace(model))
-            throw new Exception("请先在「控制中心 → API 与密钥」填写视觉模型名称（如 Qwen/Qwen2.5-VL-7B-Instruct 或本地 qwen2.5vl）");
+            throw new Exception("请先在「控制中心 → API 与密钥」填写视觉模型名称（如本地 Ollama 的 glm-ocr / paddleocr-vl 或云端 Qwen2.5-VL）");
 
         byte[] payloadBytes = OcrImageOptimizer.OptimizeForUpload(imageBytes);
         string mime = IsPng(payloadBytes) ? "image/png" : "image/jpeg";
@@ -73,7 +76,11 @@ public sealed class OpenAiVisionOcrEngine : IOcrEngine
             Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
         };
 
-        string apiKey = _settings.OpenAiApiKey;
+        // 独立配置本地 Ollama（127.0.0.1 / localhost）时不附带云端翻译 API Key，避免本地服务拒绝或密钥外泄
+        bool isLoopbackVision = !string.IsNullOrWhiteSpace(_settings.OpenAiVisionBaseUrl)
+            && Uri.TryCreate(endpoint, UriKind.Absolute, out var epUri)
+            && epUri.IsLoopback;
+        string apiKey = isLoopbackVision ? "" : _settings.OpenAiApiKey;
         if (!string.IsNullOrWhiteSpace(apiKey))
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
 

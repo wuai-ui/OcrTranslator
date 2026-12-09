@@ -58,9 +58,10 @@ public sealed class OcrEngineRouter : IOcrEngine
 
         if (provider == "rapid")
         {
-            LastExecutedLabel = $"本地 {tierName}";
             Logger.Info("OcrRouter", $"使用本地离线 OCR: tier={_settings.OfflineOcrTier} ({tierName})");
-            return await _rapid.RecognizeAsync(imageBytes, mode, ct);
+            string text = await _rapid.RecognizeAsync(imageBytes, mode, ct);
+            LastExecutedLabel = _rapid.IsUsingGpu ? $"本地 {tierName} · GPU" : $"本地 {tierName}";
+            return text;
         }
 
         if (provider == "windows")
@@ -85,9 +86,10 @@ public sealed class OcrEngineRouter : IOcrEngine
 
         if (_rapid.IsCurrentTierReady)
         {
-            LastExecutedLabel = $"本地 {tierName}";
             Logger.Info("OcrRouter", $"自动模式：本地离线已就绪，使用 tier={_settings.OfflineOcrTier} ({tierName})");
-            return await _rapid.RecognizeAsync(imageBytes, mode, ct);
+            string text = await _rapid.RecognizeAsync(imageBytes, mode, ct);
+            LastExecutedLabel = _rapid.IsUsingGpu ? $"本地 {tierName} · GPU" : $"本地 {tierName}";
+            return text;
         }
 
         if (_settings.HasOcrCredentials)

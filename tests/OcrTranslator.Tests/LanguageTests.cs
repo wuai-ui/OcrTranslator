@@ -417,3 +417,54 @@ public class HybridSpatialLayoutAlignerTests
         Assert.Equal("19   dsq   管理员   13123132111", rows[4]);
     }
 }
+
+public class OfflineModelManagerTests
+{
+    [Theory]
+    [InlineData(null, OfflineModelManager.TierV5Mobile)]
+    [InlineData("v5-mobile", OfflineModelManager.TierV5Mobile)]
+    [InlineData("v5-server", OfflineModelManager.TierV5Server)]
+    [InlineData("server", OfflineModelManager.TierV5Server)]
+    [InlineData("tiny", OfflineModelManager.TierV6Tiny)]
+    [InlineData("small", OfflineModelManager.TierV6Small)]
+    [InlineData("medium", OfflineModelManager.TierV6Medium)]
+    [InlineData("v6-medium", OfflineModelManager.TierV6Medium)]
+    public void NormalizeTier_MapsAllSupportedTiersAndAliases(string? input, string expected)
+    {
+        Assert.Equal(expected, OfflineModelManager.NormalizeTier(input));
+    }
+
+    [Fact]
+    public void GetFileSpecs_V5Server_KeepsV4TightDetAndUpgradesToV5ServerRec()
+    {
+        var specs = OfflineModelManager.GetFileSpecs(OfflineModelManager.TierV5Server);
+        Assert.Equal(4, specs.Count);
+        Assert.Equal("ch_PP-OCRv4_det_mobile.onnx", specs[0].FileName);
+        Assert.Equal("ch_PP-OCRv5_rec_server.onnx", specs[1].FileName);
+        Assert.Contains("ch_PP-OCRv5_rec_server/ppocrv5_dict.txt", specs[2].Url);
+    }
+
+    [Fact]
+    public void GetFileSpecs_V6Medium_HasDedicatedMediumModelsAndDict()
+    {
+        var specs = OfflineModelManager.GetFileSpecs(OfflineModelManager.TierV6Medium);
+        Assert.Equal(4, specs.Count);
+        Assert.Equal("PP-OCRv6_det_medium.onnx", specs[0].FileName);
+        Assert.Equal("PP-OCRv6_rec_medium.onnx", specs[1].FileName);
+        Assert.Contains("PP-OCRv6_rec_medium/ppocrv6_dict.txt", specs[2].Url);
+    }
+
+    [Fact]
+    public void TierDirectories_AreIsolatedAcrossAllFiveTiers()
+    {
+        var dirs = new[]
+        {
+            OfflineModelManager.GetTierDirectory(OfflineModelManager.TierV5Mobile),
+            OfflineModelManager.GetTierDirectory(OfflineModelManager.TierV5Server),
+            OfflineModelManager.GetTierDirectory(OfflineModelManager.TierV6Tiny),
+            OfflineModelManager.GetTierDirectory(OfflineModelManager.TierV6Small),
+            OfflineModelManager.GetTierDirectory(OfflineModelManager.TierV6Medium),
+        };
+        Assert.Equal(5, dirs.Distinct().Count());
+    }
+}
