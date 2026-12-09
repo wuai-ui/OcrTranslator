@@ -125,22 +125,20 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
         }
         else
         {
-            // v4_det + v5_rec：放宽短单元格阈值、并行多行识别，小图/表格与窄长条均不压缩长边
-            int preLong = Math.Max(workBitmap.Width, workBitmap.Height);
-            int origMin = Math.Max(1, Math.Min(bitmap.Width, bitmap.Height));
-            int origMax = Math.Max(bitmap.Width, bitmap.Height);
-            bool isNarrowOrSmall = scale > 1.0f || origMax >= origMin * 6;
-            options = RapidOcrOptions.Default with
+            // v4_det + v5_rec（含 v5-server）：采用与 Python 官方 rapidocr 一致的短边自适应检测策略（LimitSideLen=640），
+            // 配合 BoxThresh=0.25 / UnClipRatio=1.55 避免 12px 二字短框（如「序号」「角色」）被过度膨胀压扁吞字，
+            // 同时通过 MaxSideLen=2176 保障窄长条不压缩丢尾。
+            options = RapidOcrOptions.PythonCompat with
             {
                 DoAngle = false,
                 MostAngle = false,
                 Padding = 0,
-                ImgResize = isNarrowOrSmall ? Math.Clamp(preLong, 1024, 2176) : Math.Clamp(preLong, 1024, 1600),
-                WidthHeightRatio = -1,
-                BoxThresh = 0.22f,
-                BoxScoreThresh = 0.30f,
-                UnClipRatio = 1.65f,
-                TextScore = 0.30f,
+                LimitSideLen = 640,
+                MaxSideLen = 2176,
+                BoxThresh = 0.25f,
+                BoxScoreThresh = 0.28f,
+                UnClipRatio = 1.55f,
+                TextScore = 0.25f,
                 RecMaxDegreeOfParallelism = recParallelism,
             };
         }
@@ -213,33 +211,121 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
             padX = Math.Max(padX, (targetW - sw) / 2);
         }
 
-        int dw = sw + padX * 2;
-        int dh = sh + padY * 2;
-        var dst = new SKBitmap(dw, dh, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var canvas = new SKCanvas(dst);
+        // 对 96 DPI 屏幕小字截图自适应中和 ClearType RGB 橙蓝彩边，同时保护彩色按钮/徽章原色不失真
+        SKBitmap? deFringed = scale > 1.0f ? NeutralizeClearTypeIfNeeded(src) : null;
+        SKBitmap drawSrc = deFringed ?? src;
 
-        // 四边按行段无缝延展背景色：避免灰底表头左侧被白底截断出竖向色差缝（修复左上角「序号」掉「序」）
-        var topBg = SampleHorizontalEdgeMedian(src, 0);
-        var bottomBg = SampleHorizontalEdgeMedian(src, Math.Max(0, src.Height - 1));
-        var leftBg = SampleVerticalEdgeMedian(src, 0);
-        var rightBg = SampleVerticalEdgeMedian(src, Math.Max(0, src.Width - 1));
+        try
+        {
+            int dw = sw + padX * 2;
+            int dh = sh + padY * 2;
+            var dst = new SKBitmap(dw, dh, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var canvas = new SKCanvas(dst);
 
-        canvas.Clear(bottomBg);
-        using (var p = new SKPaint { Color = leftBg })
-            canvas.DrawRect(0, padY, padX, sh, p);
-        using (var p = new SKPaint { Color = rightBg })
-            canvas.DrawRect(padX + sw, padY, padX, sh, p);
-        // 若顶部 1~40px 为独立表头底色，将其延展至左右外缘，彻底消除表头首字左侧的色阶边界
-        int headerBand = Math.Min(sh, (int)Math.Round(44 * scale));
-        bool hasDistinctHeader = Math.Abs(topBg.Red - bottomBg.Red) + Math.Abs(topBg.Green - bottomBg.Green) + Math.Abs(topBg.Blue - bottomBg.Blue) >= 12;
-        using (var p = new SKPaint { Color = topBg })
-            canvas.DrawRect(0, 0, dw, padY + (hasDistinctHeader ? headerBand : Math.Min(sh, 4)), p);
+            // 四边独立无缝延展背景色：仅当左右边顶部真实像素与表头底色一致时才延展灰底，
+            // 彻底消除选区左/右带 3-5px 网页白边时产生的「灰｜白｜灰」伪竖缝。
+            var topBg = SampleHorizontalEdgeMedian(drawSrc, 0);
+            var bottomBg = SampleHorizontalEdgeMedian(drawSrc, Math.Max(0, drawSrc.Height - 1));
+            var leftBg = SampleVerticalEdgeMedian(drawSrc, 0, 0, Math.Max(0, drawSrc.Height - 1));
+            var rightBg = SampleVerticalEdgeMedian(drawSrc, Math.Max(0, drawSrc.Width - 1), 0, Math.Max(0, drawSrc.Height - 1));
 
-        using var img = SKImage.FromBitmap(src);
-        var sampling = scale > 1.0f
-            ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None)
-            : SKSamplingOptions.Default;
-        canvas.DrawImage(img, new SKRect(padX, padY, padX + sw, padY + sh), sampling);
+            canvas.Clear(bottomBg);
+            using (var p = new SKPaint { Color = leftBg })
+                canvas.DrawRect(0, padY, padX, sh, p);
+            using (var p = new SKPaint { Color = rightBg })
+                canvas.DrawRect(padX + sw, padY, padX, sh, p);
+            using (var p = new SKPaint { Color = topBg })
+                canvas.DrawRect(padX, 0, sw, padY + 2, p);
+
+            int headerBand = Math.Min(sh, (int)Math.Round(44 * scale));
+            bool hasDistinctHeader = ColorDiff(topBg, bottomBg) >= 12;
+            int topSampleY1 = Math.Min(Math.Max(0, drawSrc.Height - 1), 24);
+            var leftTopBg = SampleVerticalEdgeMedian(drawSrc, 0, 0, topSampleY1);
+            var rightTopBg = SampleVerticalEdgeMedian(drawSrc, Math.Max(0, drawSrc.Width - 1), 0, topSampleY1);
+
+            using (var p = new SKPaint { Color = ColorDiff(leftTopBg, topBg) < 12 ? topBg : leftTopBg })
+                canvas.DrawRect(0, 0, padX, padY + (hasDistinctHeader ? headerBand : Math.Min(sh, 4)), p);
+            using (var p = new SKPaint { Color = ColorDiff(rightTopBg, topBg) < 12 ? topBg : rightTopBg })
+                canvas.DrawRect(padX + sw, 0, padX, padY + (hasDistinctHeader ? headerBand : Math.Min(sh, 4)), p);
+
+            using var img = SKImage.FromBitmap(drawSrc);
+            var sampling = scale > 1.0f
+                ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None)
+                : SKSamplingOptions.Default;
+            canvas.DrawImage(img, new SKRect(padX, padY, padX + sw, padY + sh), sampling);
+            return dst;
+        }
+        finally
+        {
+            deFringed?.Dispose();
+        }
+    }
+
+    private static int ColorDiff(SKColor a, SKColor b)
+        => Math.Abs(a.Red - b.Red) + Math.Abs(a.Green - b.Green) + Math.Abs(a.Blue - b.Blue);
+
+    /// <summary>
+    /// 检测并选择性中和 Windows 96 DPI ClearType 的橙/蓝亚像素彩边：
+    /// 仅在中性背景占比 >= 65% 且存在明显 R-B 轴彩边时触发；对连续多像素高饱和彩色块（按钮/徽章/红绿字）保留原色。
+    /// </summary>
+    private static SKBitmap? NeutralizeClearTypeIfNeeded(SKBitmap src)
+    {
+        var sp = src.Pixels;
+        int total = sp.Length;
+        if (total < 100) return null;
+
+        int step = Math.Max(1, total / 4000);
+        int sampled = 0, neutral = 0, fringing = 0;
+        for (int i = 0; i < total; i += step)
+        {
+            var c = sp[i];
+            int max = Math.Max(c.Red, Math.Max(c.Green, c.Blue));
+            int min = Math.Min(c.Red, Math.Min(c.Green, c.Blue));
+            sampled++;
+            if (max - min <= 14) neutral++;
+            else if (Math.Abs(c.Red - c.Blue) >= 20 && Math.Abs(c.Green - (c.Red + c.Blue) / 2) <= 28) fringing++;
+        }
+
+        if (sampled == 0 || (double)neutral / sampled < 0.65 || fringing < 5)
+            return null;
+
+        var dst = new SKBitmap(src.Width, src.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var dp = new SKColor[total];
+        int w = src.Width;
+        for (int i = 0; i < total; i++)
+        {
+            var c = sp[i];
+            int max = Math.Max(c.Red, Math.Max(c.Green, c.Blue));
+            int min = Math.Min(c.Red, Math.Min(c.Green, c.Blue));
+            int chroma = max - min;
+            if (chroma > 6 && Math.Abs(c.Green - (c.Red + c.Blue) / 2) <= 32)
+            {
+                bool isSolidColor = false;
+                int x = i % w;
+                if (chroma > 45 && x > 0 && x < w - 1)
+                {
+                    var l = sp[i - 1];
+                    var r = sp[i + 1];
+                    int cL = Math.Max(l.Red, Math.Max(l.Green, l.Blue)) - Math.Min(l.Red, Math.Min(l.Green, l.Blue));
+                    int cR = Math.Max(r.Red, Math.Max(r.Green, r.Blue)) - Math.Min(r.Red, Math.Min(r.Green, r.Blue));
+                    if (cL > 40 && cR > 40
+                        && Math.Sign(l.Red - l.Blue) == Math.Sign(c.Red - c.Blue)
+                        && Math.Sign(r.Red - r.Blue) == Math.Sign(c.Red - c.Blue))
+                    {
+                        isSolidColor = true;
+                    }
+                }
+
+                if (!isSolidColor)
+                {
+                    byte y = (byte)Math.Clamp((int)Math.Round(0.299 * c.Red + 0.587 * c.Green + 0.114 * c.Blue), 0, 255);
+                    dp[i] = new SKColor(y, y, y, 255);
+                    continue;
+                }
+            }
+            dp[i] = c;
+        }
+        dst.Pixels = dp;
         return dst;
     }
 
@@ -252,12 +338,12 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
         return PickLuminanceMedian(samples);
     }
 
-    private static SKColor SampleVerticalEdgeMedian(SKBitmap src, int x)
+    private static SKColor SampleVerticalEdgeMedian(SKBitmap src, int x, int y0, int y1)
     {
-        int h = src.Height;
+        int maxY = Math.Max(0, src.Height - 1);
         var samples = new SKColor[7];
         for (int i = 0; i < samples.Length; i++)
-            samples[i] = src.GetPixel(x, Math.Clamp((int)((h - 1) * (i / 6.0)), 0, Math.Max(0, h - 1)));
+            samples[i] = src.GetPixel(x, Math.Clamp(y0 + (int)((y1 - y0) * (i / 6.0)), 0, maxY));
         return PickLuminanceMedian(samples);
     }
 
