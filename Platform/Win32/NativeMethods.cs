@@ -186,4 +186,23 @@ internal static class NativeMethods
 
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern IntPtr LocalFree(IntPtr hMem);
+
+    // ── 进程闲置工作集归还（后台托盘瘦身） ────────────────
+    [DllImport("kernel32.dll")]
+    public static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool SetProcessWorkingSetSize(IntPtr hProcess, nint dwMinimumWorkingSetSize, nint dwMaximumWorkingSetSize);
+
+    /// <summary>在释放大型非托管推理会话后温和收缩托管堆并把闲置物理页归还操作系统。</summary>
+    public static void TrimProcessWorkingSet()
+    {
+        try
+        {
+            GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+            GC.WaitForPendingFinalizers();
+            SetProcessWorkingSetSize(GetCurrentProcess(), (nint)(-1), (nint)(-1));
+        }
+        catch { }
+    }
 }

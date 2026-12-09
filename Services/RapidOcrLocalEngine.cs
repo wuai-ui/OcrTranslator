@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using OcrTranslator.Abstractions;
 using OcrTranslator.Models;
+using OcrTranslator.Platform.Win32;
 using RapidOcrNet;
 using SkiaSharp;
 
@@ -19,16 +20,20 @@ namespace OcrTranslator.Services;
 /// </summary>
 public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
 {
+    private static readonly TimeSpan IdleUnloadDelay = TimeSpan.FromMinutes(2);
+
     private readonly SettingsService _settings;
     private readonly OfflineModelManager _models;
     private readonly HardwareAccelerationService _hwAccel;
     private readonly SemaphoreSlim _initLock = new(1, 1);
+    private readonly Timer _idleTimer;
 
     private RapidOcr? _engine;
     private string? _loadedTier;
     private string? _loadedAccelMode;
     private bool _usingGpu;
     private string _activeBackend = "CPU";
+    private int _activeInferences;
     private bool _disposed;
 
     public event Action<string>? StatusChanged;
@@ -38,6 +43,7 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
         _settings = settings;
         _models = models;
         _hwAccel = hwAccel;
+        _idleTimer = new Timer(_ => UnloadIfIdle("闲置 2 分钟自动释放"), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     public bool IsCurrentTierReady => _models.IsReady(_settings.OfflineOcrTier);
@@ -48,15 +54,59 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
     {
         try
         {
-            if (_settings.OcrProvider is not ("rapid" or "auto")) return;
+            if (_disposed) return;
+            if (_settings.OcrProvider is not ("rapid" or "auto") && !_settings.BaiduUseOfflineLayout) return;
             if (!IsCurrentTierReady) return;
+            if (_engine != null)
+            {
+                ScheduleIdleUnload();
+                return;
+            }
             await GetOrInitEngineAsync(ct);
-            Logger.Info("RapidOcr", $"后台本地离线引擎 ({_loadedTier}) 预热完成");
+            ScheduleIdleUnload();
+            Logger.Info("RapidOcr", $"本地离线引擎 ({_loadedTier}) 预热完成");
         }
         catch (Exception ex)
         {
-            Logger.Warn("RapidOcr", $"后台本地引擎预热跳过: {ex.Message}");
+            Logger.Warn("RapidOcr", $"本地引擎预热跳过: {ex.Message}");
         }
+    }
+
+    /// <summary>若当前无进行中的识别任务，立即释放 ONNX 会话与 Arena 内存池并归还操作系统工作集。</summary>
+    public void UnloadIfIdle(string reason = "后台闲置释放")
+    {
+        if (_disposed || _engine == null || Volatile.Read(ref _activeInferences) > 0) return;
+        if (!_initLock.Wait(0)) return;
+        bool unloaded = false;
+        try
+        {
+            if (_engine != null && Volatile.Read(ref _activeInferences) == 0)
+            {
+                string? prevTier = _loadedTier;
+                _idleTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                _engine.Dispose();
+                _engine = null;
+                _loadedTier = null;
+                _loadedAccelMode = null;
+                _usingGpu = false;
+                _activeBackend = "CPU";
+                unloaded = true;
+                Logger.Info("RapidOcr", $"已卸载本地 ONNX 会话 ({prevTier})：{reason}");
+            }
+        }
+        finally
+        {
+            _initLock.Release();
+        }
+
+        if (unloaded)
+            NativeMethods.TrimProcessWorkingSet();
+    }
+
+    private void ScheduleIdleUnload()
+    {
+        if (!_disposed)
+            _idleTimer.Change(IdleUnloadDelay, Timeout.InfiniteTimeSpan);
     }
 
     public void ResetSession()
@@ -96,80 +146,90 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
     {
         if (imageBytes == null || imageBytes.Length == 0) return Array.Empty<TableMarkdownBuilder.OcrTextBox>();
 
-        var ocr = await GetOrInitEngineAsync(ct);
-        ct.ThrowIfCancellationRequested();
-
-        using var bitmap = SKBitmap.Decode(imageBytes);
-        if (bitmap == null)
-            throw new Exception("无法解码选区图片字节");
-
-        // 小图/窄选区自适应无振铃双线性放大 + 背景色边缘缓冲，避免 DBNet 在紧贴边缘或极窄长条上截断尾部/漏识别
-        using var workBitmap = PreprocessForDetection(bitmap, out float scale, out int padX, out int padY);
-
-        // GPU 推理使用单队列避免多行并行争抢设备锁；纯 CPU 保持原有 2..4 线程多行并行识别
-        int recParallelism = _usingGpu ? 1 : Math.Clamp(Environment.ProcessorCount / 4, 2, 4);
-        RapidOcrOptions options;
-        if (_loadedTier is OfflineModelManager.TierV6Small or OfflineModelManager.TierV6Tiny or OfflineModelManager.TierV6Medium)
+        Interlocked.Increment(ref _activeInferences);
+        _idleTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        try
         {
-            int longSide = Math.Max(workBitmap.Width, workBitmap.Height);
-            bool isLargeDense = longSide > 1400;
-            options = RapidOcrOptions.PPOCRv6 with
-            {
-                DoAngle = false,
-                MostAngle = false,
-                Padding = 0,
-                LimitSideLen = isLargeDense ? 736 : 512,
-                MaxSideLen = isLargeDense ? 2176 : 1280,
-                RecMaxDegreeOfParallelism = recParallelism,
-            };
-        }
-        else
-        {
-            // v4_det + v5_rec（含 v5-server）：采用与 Python 官方 rapidocr 一致的短边自适应检测策略（LimitSideLen=640），
-            // 配合 BoxThresh=0.25 / UnClipRatio=1.55 避免 12px 二字短框（如「序号」「角色」）被过度膨胀压扁吞字，
-            // 同时通过 MaxSideLen=2176 保障窄长条不压缩丢尾。
-            options = RapidOcrOptions.PythonCompat with
-            {
-                DoAngle = false,
-                MostAngle = false,
-                Padding = 0,
-                LimitSideLen = 640,
-                MaxSideLen = 2176,
-                BoxThresh = 0.25f,
-                BoxScoreThresh = 0.28f,
-                UnClipRatio = 1.55f,
-                TextScore = 0.25f,
-                RecMaxDegreeOfParallelism = recParallelism,
-            };
-        }
+            var ocr = await GetOrInitEngineAsync(ct);
+            ct.ThrowIfCancellationRequested();
 
-        StatusChanged?.Invoke($"本地 {OfflineModelManager.GetDisplayName(_loadedTier)} 识别中…");
-        OcrResult result = await ocr.DetectAsync(workBitmap, options, progress: null, cancellationToken: ct);
-        if (result == null || result.TextBlocks == null || result.TextBlocks.Length == 0)
-            return Array.Empty<TableMarkdownBuilder.OcrTextBox>();
+            using var bitmap = SKBitmap.Decode(imageBytes);
+            if (bitmap == null)
+                throw new Exception("无法解码选区图片字节");
 
-        var blocks = new List<TableMarkdownBuilder.OcrTextBox>(result.TextBlocks.Length);
-        foreach (var block in result.TextBlocks)
-        {
-            string text = block.Text?.Trim() ?? "";
-            if (string.IsNullOrEmpty(text)) continue;
+            // 小图/窄选区自适应无振铃双线性放大 + 背景色边缘缓冲，避免 DBNet 在紧贴边缘或极窄长条上截断尾部/漏识别
+            using var workBitmap = PreprocessForDetection(bitmap, out float scale, out int padX, out int padY);
 
-            var pts = block.BoxPoints;
-            if (pts != null && pts.Length >= 4)
+            // GPU 推理使用单队列避免多行并行争抢设备锁；纯 CPU 保持原有 2..4 线程多行并行识别
+            int recParallelism = _usingGpu ? 1 : Math.Clamp(Environment.ProcessorCount / 4, 2, 4);
+            RapidOcrOptions options;
+            if (_loadedTier is OfflineModelManager.TierV6Small or OfflineModelManager.TierV6Tiny or OfflineModelManager.TierV6Medium)
             {
-                // 将预处理坐标系映射回原图物理像素坐标，确保排版算法与离线表格对齐精确一致
-                float x1 = Math.Clamp((pts.Min(p => p.X) - padX) / scale, 0, bitmap.Width);
-                float y1 = Math.Clamp((pts.Min(p => p.Y) - padY) / scale, 0, bitmap.Height);
-                float x2 = Math.Clamp((pts.Max(p => p.X) - padX) / scale, 0, bitmap.Width);
-                float y2 = Math.Clamp((pts.Max(p => p.Y) - padY) / scale, 0, bitmap.Height);
-                blocks.Add(new TableMarkdownBuilder.OcrTextBox(text, new TableMarkdownBuilder.RectF(x1, y1, x2, y2)));
+                int longSide = Math.Max(workBitmap.Width, workBitmap.Height);
+                bool isLargeDense = longSide > 1400;
+                options = RapidOcrOptions.PPOCRv6 with
+                {
+                    DoAngle = false,
+                    MostAngle = false,
+                    Padding = 0,
+                    LimitSideLen = isLargeDense ? 736 : 512,
+                    MaxSideLen = isLargeDense ? 2176 : 1280,
+                    RecMaxDegreeOfParallelism = recParallelism,
+                };
             }
             else
             {
-                blocks.Add(new TableMarkdownBuilder.OcrTextBox(text, new TableMarkdownBuilder.RectF(0, 0, 0, 0)));
+                // v4_det + v5_rec（含 v5-server）：采用与 Python 官方 rapidocr 一致的短边自适应检测策略（LimitSideLen=640），
+                // 配合 BoxThresh=0.25 / UnClipRatio=1.55 避免 12px 二字短框（如「序号」「角色」）被过度膨胀压扁吞字，
+                // 同时通过 MaxSideLen=2176 保障窄长条不压缩丢尾。
+                options = RapidOcrOptions.PythonCompat with
+                {
+                    DoAngle = false,
+                    MostAngle = false,
+                    Padding = 0,
+                    LimitSideLen = 640,
+                    MaxSideLen = 2176,
+                    BoxThresh = 0.25f,
+                    BoxScoreThresh = 0.28f,
+                    UnClipRatio = 1.55f,
+                    TextScore = 0.25f,
+                    RecMaxDegreeOfParallelism = recParallelism,
+                };
             }
+
+            StatusChanged?.Invoke($"本地 {OfflineModelManager.GetDisplayName(_loadedTier)} 识别中…");
+            OcrResult result = await ocr.DetectAsync(workBitmap, options, progress: null, cancellationToken: ct);
+            if (result == null || result.TextBlocks == null || result.TextBlocks.Length == 0)
+                return Array.Empty<TableMarkdownBuilder.OcrTextBox>();
+
+            var blocks = new List<TableMarkdownBuilder.OcrTextBox>(result.TextBlocks.Length);
+            foreach (var block in result.TextBlocks)
+            {
+                string text = block.Text?.Trim() ?? "";
+                if (string.IsNullOrEmpty(text)) continue;
+
+                var pts = block.BoxPoints;
+                if (pts != null && pts.Length >= 4)
+                {
+                    // 将预处理坐标系映射回原图物理像素坐标，确保排版算法与离线表格对齐精确一致
+                    float x1 = Math.Clamp((pts.Min(p => p.X) - padX) / scale, 0, bitmap.Width);
+                    float y1 = Math.Clamp((pts.Min(p => p.Y) - padY) / scale, 0, bitmap.Height);
+                    float x2 = Math.Clamp((pts.Max(p => p.X) - padX) / scale, 0, bitmap.Width);
+                    float y2 = Math.Clamp((pts.Max(p => p.Y) - padY) / scale, 0, bitmap.Height);
+                    blocks.Add(new TableMarkdownBuilder.OcrTextBox(text, new TableMarkdownBuilder.RectF(x1, y1, x2, y2)));
+                }
+                else
+                {
+                    blocks.Add(new TableMarkdownBuilder.OcrTextBox(text, new TableMarkdownBuilder.RectF(0, 0, 0, 0)));
+                }
+            }
+            return blocks;
         }
-        return blocks;
+        finally
+        {
+            if (Interlocked.Decrement(ref _activeInferences) == 0)
+                ScheduleIdleUnload();
+        }
     }
 
     /// <summary>
@@ -385,7 +445,7 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
 
             ct.ThrowIfCancellationRequested();
             if (desiredAccel != HardwareAccelerationService.ModeCpu)
-                await _hwAccel.RegisterReadyProvidersAsync(ct);
+                await _hwAccel.RegisterReadyProvidersAsync(desiredAccel, ct);
 
             ct.ThrowIfCancellationRequested();
             StatusChanged?.Invoke($"正在加载本地 {OfflineModelManager.GetDisplayName(desiredTier)} 引擎…");
@@ -434,7 +494,7 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
                     ocr = new RapidOcr();
                     usingGpu = false;
                     backend = "CPU";
-                    using var cpuOpt = RapidOcr.GetDefaultSessionOptions(threads);
+                    using var cpuOpt = HardwareAccelerationService.CreateCpuSessionOptions(threads);
                     ocr.InitModels(modelSet, cpuOpt);
                 }
             }, ct);
@@ -457,6 +517,7 @@ public sealed class RapidOcrLocalEngine : IOcrEngine, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _idleTimer.Dispose();
         _engine?.Dispose();
         _engine = null;
         _initLock.Dispose();

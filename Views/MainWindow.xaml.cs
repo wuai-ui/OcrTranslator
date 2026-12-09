@@ -50,6 +50,7 @@ namespace OcrTranslator.Views
         private bool _isCapturing;
         private CaptureWindow? _captureWindow;
         private CancellationTokenSource? _ocrCts;
+        private CancellationTokenSource? _trayTrimCts;
 
         // ── TTS（支持下一段预取 + 完整分片合并下载） ───────────
         private CancellationTokenSource? _ttsCts;
@@ -180,6 +181,7 @@ namespace OcrTranslator.Views
                     SaveComboBoxState();
                     _windowPlacement.Save(this, "MainWindow");
                     this.AppWindow.Hide();
+                    ScheduleTrayMemoryTrim();
                 }
             };
             this.Activated += MainWindow_Activated;
@@ -193,12 +195,11 @@ namespace OcrTranslator.Views
 
             _mediaPlayer.MediaEnded += (s, e) => { DispatcherQueue.TryEnqueue(PlayNextChunk); };
 
-            // 启动后延迟 1 秒后台静默预热百度 Token/TLS 连接与已下载的本地 PP-OCRv6 会话，消除首识冷启动延迟
+            // 启动后仅静默预热轻量百度 Token（不常驻加载 ONNX 模型，改为按 Shift+S 框选瞬间后台零感预热，大幅降低开机后台内存）
             _ = Task.Run(async () =>
             {
                 await Task.Delay(1000);
                 await _tokenProvider.WarmupAsync();
-                await _rapidOcr.WarmupIfReadyAsync();
             });
 
             Logger.Info("MainWindow", "MainWindow 初始化完成");
@@ -309,11 +310,45 @@ namespace OcrTranslator.Views
             Vm.OcrStatusText = string.Empty;
         }
 
+        private void ScheduleTrayMemoryTrim()
+        {
+            CancelTrayMemoryTrim();
+            var cts = new CancellationTokenSource();
+            _trayTrimCts = cts;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(15), cts.Token);
+                    if (cts.IsCancellationRequested || _isCapturing || Vm.IsRecognizing) return;
+                    _rapidOcr.UnloadIfIdle("窗口隐藏至托盘 15 秒瘦身");
+                    _tableOcr.UnloadIfIdle("窗口隐藏至托盘 15 秒瘦身");
+                    NativeMethods.TrimProcessWorkingSet();
+                }
+                catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+                catch { }
+            });
+        }
+
+        private void CancelTrayMemoryTrim()
+        {
+            var old = Interlocked.Exchange(ref _trayTrimCts, null);
+            if (old != null)
+            {
+                try { old.Cancel(); } catch { }
+                old.Dispose();
+            }
+        }
+
         private async void StartOCR()
         {
             Logger.Info("MainWindow", $"StartOCR, _isCapturing={_isCapturing}");
             if (_isCapturing) { Logger.Warn("MainWindow", "正在截图中，忽略"); return; }
             _isCapturing = true;
+            CancelTrayMemoryTrim();
+
+            // 用户拖框通常需要 0.6~1.5s，此时后台异步静默预热本地 ONNX 会话（~180ms），松手即识别零冷启动等待
+            _ = Task.Run(() => _rapidOcr.WarmupIfReadyAsync());
 
             try
             {
@@ -1101,6 +1136,7 @@ namespace OcrTranslator.Views
 
         private void ForceForeground()
         {
+            CancelTrayMemoryTrim();
             this.AppWindow.Show();
             IntPtr hWnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
 

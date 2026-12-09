@@ -30,7 +30,8 @@ public sealed class HardwareAccelerationService
 
     private readonly SemaphoreSlim _registerLock = new(1, 1);
     private readonly HashSet<string> _registeredEpNames = new(StringComparer.OrdinalIgnoreCase);
-    private bool _passiveRegistered;
+    private bool _passiveRegisteredAuto;
+    private bool _passiveRegisteredAll;
 
     public static string NormalizeMode(string? mode)
     {
@@ -58,17 +59,39 @@ public sealed class HardwareAccelerationService
     };
 
     /// <summary>
-    /// 轻量注册系统已就绪的认证 Windows ML 执行提供程序（不主动联网下载大体积驱动包，毫秒级完成）。
+    /// 轻量注册系统已就绪的认证 Windows ML 执行提供程序（不主动联网下载）：
+    /// - cpu 模式：完全跳过，零加载开销；
+    /// - auto 模式：先检查本机是否存在独立显卡（NVIDIA / AMD / Intel 独显），无独显（如仅 Intel 核显）直接跳过，
+    ///   彻底避免把 ~250MB 的 Intel OpenVINO 与 igc64.dll 核显编译器误载入内存。
     /// </summary>
-    public async Task RegisterReadyProvidersAsync(CancellationToken ct = default)
+    public async Task RegisterReadyProvidersAsync(string? accelMode = ModeAuto, CancellationToken ct = default)
     {
-        if (_passiveRegistered) return;
+        string mode = NormalizeMode(accelMode);
+        if (mode == ModeCpu) return;
+
+        bool allowIntegrated = mode == ModeGpu;
+        if (!allowIntegrated && _passiveRegisteredAuto) return;
+        if (allowIntegrated && _passiveRegisteredAll) return;
+
         await _registerLock.WaitAsync(ct);
         try
         {
-            if (_passiveRegistered) return;
-            await Task.Run(() => RegisterWinMlProvidersCore(downloadMissing: false, progress: null), ct);
-            _passiveRegistered = true;
+            if (!allowIntegrated && _passiveRegisteredAuto) return;
+            if (allowIntegrated && _passiveRegisteredAll) return;
+
+            await Task.Run(() =>
+            {
+                if (!allowIntegrated && !HasDiscreteGpuDevice(OrtEnv.Instance()))
+                {
+                    Logger.Info("HwAccel", "智能模式：未检测到独立显卡，跳过加载 Windows ML / OpenVINO 核显插件（节省 ~300MB 内存）");
+                    _passiveRegisteredAuto = true;
+                    return;
+                }
+
+                RegisterWinMlProvidersCore(downloadMissing: false, allowIntegrated: allowIntegrated, progress: null);
+                _passiveRegisteredAuto = true;
+                if (allowIntegrated) _passiveRegisteredAll = true;
+            }, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -77,7 +100,8 @@ public sealed class HardwareAccelerationService
         catch (Exception ex)
         {
             Logger.Warn("HwAccel", $"Windows ML 已就绪插件扫描跳过（将回退内置 EP/CPU）: {ex.Message}");
-            _passiveRegistered = true;
+            _passiveRegisteredAuto = true;
+            if (allowIntegrated) _passiveRegisteredAll = true;
         }
         finally
         {
@@ -95,8 +119,9 @@ public sealed class HardwareAccelerationService
         {
             return await Task.Run(() =>
             {
-                string summary = RegisterWinMlProvidersCore(downloadMissing: true, progress: progress);
-                _passiveRegistered = true;
+                string summary = RegisterWinMlProvidersCore(downloadMissing: true, allowIntegrated: true, progress: progress);
+                _passiveRegisteredAuto = true;
+                _passiveRegisteredAll = true;
                 return summary;
             }, ct);
         }
@@ -106,7 +131,7 @@ public sealed class HardwareAccelerationService
         }
     }
 
-    private string RegisterWinMlProvidersCore(bool downloadMissing, IProgress<string>? progress)
+    private string RegisterWinMlProvidersCore(bool downloadMissing, bool allowIntegrated, IProgress<string>? progress)
     {
         try
         {
@@ -130,7 +155,6 @@ public sealed class HardwareAccelerationService
 
             var providers = catalog.FindAllProviders();
             var ortEnv = OrtEnv.Instance();
-            int registeredCount = 0;
             var names = new List<string>();
 
             if (providers != null)
@@ -141,6 +165,13 @@ public sealed class HardwareAccelerationService
                     if (ep.ReadyState != ExecutionProviderReadyState.Ready) continue;
                     if (string.IsNullOrWhiteSpace(ep.LibraryPath) || !File.Exists(ep.LibraryPath)) continue;
 
+                    // 智能模式（仅独显）跳过 Intel OpenVINO 插件，避免把 ~250MB 核显 OpenCL 编译器拉入常驻内存
+                    if (!allowIntegrated && ep.Name.Contains("OpenVINO", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Logger.Info("HwAccel", $"智能模式跳过核显插件: {ep.Name}");
+                        continue;
+                    }
+
                     names.Add(ep.Name);
                     if (_registeredEpNames.Contains(ep.Name)) continue;
 
@@ -148,12 +179,10 @@ public sealed class HardwareAccelerationService
                     {
                         ortEnv.RegisterExecutionProviderLibrary(ep.Name, ep.LibraryPath);
                         _registeredEpNames.Add(ep.Name);
-                        registeredCount++;
                         Logger.Info("HwAccel", $"已动态注册 Windows ML 插件 EP: {ep.Name} ({ep.LibraryPath})");
                     }
                     catch (Exception ex)
                     {
-                        // 某些 EP 可能已被 catalog 自动注册过，记录并继续
                         _registeredEpNames.Add(ep.Name);
                         Logger.Info("HwAccel", $"EP {ep.Name} 注册跳过或已存在: {ex.Message}");
                     }
@@ -172,6 +201,15 @@ public sealed class HardwareAccelerationService
         }
     }
 
+    /// <summary>构建内存友好的 CPU 会话选项：关闭动态尺寸 OCR 易无限膨胀的 EnableMemoryPattern，保持 Arena 满血速度。</summary>
+    public static SessionOptions CreateCpuSessionOptions(int cpuThreads)
+    {
+        var opt = RapidOcr.GetDefaultSessionOptions(cpuThreads);
+        opt.EnableCpuMemArena = true;
+        opt.EnableMemoryPattern = false;
+        return opt;
+    }
+
     /// <summary>
     /// 按用户选择的加速策略构建 ONNX SessionOptions：
     /// 任何 GPU 初始化异常均自动回退到原生多线程 CPU，确保 100% 稳定。
@@ -183,7 +221,7 @@ public sealed class HardwareAccelerationService
         activeBackend = "CPU";
 
         if (mode == ModeCpu)
-            return RapidOcr.GetDefaultSessionOptions(cpuThreads);
+            return CreateCpuSessionOptions(cpuThreads);
 
         try
         {
@@ -247,7 +285,7 @@ public sealed class HardwareAccelerationService
             Logger.Warn("HwAccel", $"GPU 加速初始化失败，已自动回退 CPU: {ex.Message}");
         }
 
-        return RapidOcr.GetDefaultSessionOptions(cpuThreads);
+        return CreateCpuSessionOptions(cpuThreads);
     }
 
     /// <summary>生成控制中心展示的本机显卡与可用加速后端诊断摘要。</summary>
