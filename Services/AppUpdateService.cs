@@ -153,12 +153,15 @@ public sealed class AppUpdateService
                 return new UpdateCheckResult(hasUpdate, curVer, tag, normLatest, relName, CleanReleaseNotes(body), htmlUrl, dlUrl, assetName, assetSize);
             }
 
-            // 遇 API 403 限流时自动回退至 releases/latest 页面重定向探测（无匿名 60 次/小时限制）
+            // 遇 API 403/429 限流（常见于共享代理出口 IP）时，自动回退至 releases/latest 重定向探测（不受 API 配额限制）
             if (resp.StatusCode == HttpStatusCode.Forbidden || resp.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 Logger.Warn("Updater", $"GitHub API 限流 ({(int)resp.StatusCode})，自动切换页面重定向探测");
                 return await CheckViaRedirectFallbackAsync(client, curVer, ct);
             }
+
+            if (resp.StatusCode == HttpStatusCode.NotFound)
+                throw new Exception("GitHub 仓库或 Release 暂不可公开访问（HTTP 404），请确认仓库公开状态及账号未被隐藏限制。");
 
             throw new Exception($"GitHub 返回 HTTP {(int)resp.StatusCode}");
         }
@@ -175,6 +178,8 @@ public sealed class AppUpdateService
     private static async Task<UpdateCheckResult> CheckViaRedirectFallbackAsync(HttpClient client, string curVer, CancellationToken ct)
     {
         using var resp = await client.GetAsync(LatestPageUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (resp.StatusCode == HttpStatusCode.NotFound)
+            throw new Exception("GitHub 仓库或 Release 暂不可公开访问（HTTP 404），请确认仓库公开状态及账号未被隐藏限制。");
         resp.EnsureSuccessStatusCode();
         string finalUrl = resp.RequestMessage?.RequestUri?.ToString() ?? ReleasesUrl;
         var m = Regex.Match(finalUrl, @"/releases/tag/([^/?#]+)", RegexOptions.IgnoreCase);
@@ -189,7 +194,7 @@ public sealed class AppUpdateService
 
         return new UpdateCheckResult(
             hasUpdate, curVer, tag, normLatest, $"BabelLens {tag}",
-            "点击「立即下载并更新」自动获取最新版，或打开 GitHub 查看完整更新日志。",
+            "点击「下载并更新」自动获取最新版，或打开 GitHub 查看完整更新日志。",
             finalUrl, dlUrl, expectedAsset, 0);
     }
 
