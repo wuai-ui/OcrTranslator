@@ -468,3 +468,36 @@ public class OfflineModelManagerTests
         Assert.Equal(5, dirs.Distinct().Count());
     }
 }
+
+public class AppUpdateServiceTests
+{
+    [Theory]
+    [InlineData("v6.25", "6.24.0", true)]
+    [InlineData("v6.24.1", "6.24.0", true)]
+    [InlineData("v6.10", "6.9.0", true)]
+    [InlineData("v6.24", "6.24.0", false)]
+    [InlineData("v6.23", "6.24.0", false)]
+    [InlineData("v6.25.0-beta1", "6.24.0", true)]
+    [InlineData("invalid", "6.24.0", false)]
+    public void IsNewerVersion_ComparesNumerically(string latest, string current, bool expected)
+    {
+        Assert.Equal(expected, AppUpdateService.IsNewerVersion(latest, current));
+    }
+
+    [Fact]
+    public void SelectBestZipAsset_PrefersBabelLensX64Zip()
+    {
+        const string json = """
+        [
+          { "name": "source.tar.gz", "browser_download_url": "https://example.com/src.tar.gz", "size": 1000 },
+          { "name": "OcrTranslator_arm64.zip", "browser_download_url": "https://example.com/arm64.zip", "size": 2000 },
+          { "name": "BabelLens_v6.25_x64.zip", "browser_download_url": "https://example.com/x64.zip", "size": 39000000 }
+        ]
+        """;
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var (url, name, size) = AppUpdateService.SelectBestZipAsset(doc.RootElement);
+        Assert.Equal("https://example.com/x64.zip", url);
+        Assert.Equal("BabelLens_v6.25_x64.zip", name);
+        Assert.Equal(39000000, size);
+    }
+}

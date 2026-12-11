@@ -42,6 +42,12 @@ public sealed class SettingsService
     public string TransAppId { get => AppSettings.GetSecret("TransAppId"); set => AppSettings.SetSecret("TransAppId", value); }
     public string TransSecretKey { get => AppSettings.GetSecret("TransSecretKey"); set => AppSettings.SetSecret("TransSecretKey", value); }
 
+    // ── 自动更新 ──────────────────────────────────────────────
+    /// <summary>启动时静默联网检查 GitHub 最新版本（默认开启，仅发现新版时温和提示）。</summary>
+    public bool AutoCheckUpdate { get => AppSettings.GetBool("AutoCheckUpdate", true); set => AppSettings.Set("AutoCheckUpdate", value); }
+    /// <summary>用户忽略或已提示过的远端版本号，避免同一版本反复打扰。</summary>
+    public string LastIgnoredUpdateTag { get => AppSettings.GetString("LastIgnoredUpdateTag", "") ?? ""; set => AppSettings.Set("LastIgnoredUpdateTag", value); }
+
     // ── 翻译行为 ──────────────────────────────────────────────
     public bool AutoTranslate { get => AppSettings.GetBool("AutoTranslate", true); set => AppSettings.Set("AutoTranslate", value); }
 

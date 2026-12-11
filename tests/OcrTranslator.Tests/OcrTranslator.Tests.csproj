@@ -24,6 +24,7 @@
         <Compile Include="..\..\Services\LlmOutputCleaner.cs" Link="LlmOutputCleaner.cs" />
         <Compile Include="..\..\Services\GoogleFreeTranslator.cs" Link="GoogleFreeTranslator.cs" />
         <Compile Include="..\..\Services\OfflineModelManager.cs" Link="OfflineModelManager.cs" />
+        <Compile Include="..\..\Services\AppUpdateService.cs" Link="AppUpdateService.cs" />
         <Compile Include="..\..\Abstractions\ITranslator.cs" Link="ITranslator.cs" />
         <Compile Include="..\..\Services\Logger.cs" Link="Logger.cs" />
     </ItemGroup>

@@ -39,6 +39,8 @@ namespace OcrTranslator.Views
         private readonly ClipboardService _clipboard;
         private readonly WindowPlacementService _windowPlacement;
         private readonly IBaiduTokenProvider _tokenProvider;
+        private readonly AppUpdateService _updater;
+        private AppUpdateService.UpdateCheckResult? _pendingUpdate;
 
         // ── ViewModel（x:Bind 目标，须在 InitializeComponent 前赋值） ──
         public MainViewModel Vm { get; }
@@ -94,6 +96,7 @@ namespace OcrTranslator.Views
             _clipboard = App.Services.GetService<ClipboardService>()!;
             _windowPlacement = App.Services.GetService<WindowPlacementService>()!;
             _tokenProvider = App.Services.GetService<IBaiduTokenProvider>()!;
+            _updater = App.Services.GetService<AppUpdateService>()!;
             Vm = App.Services.GetService<MainViewModel>()!;
 
             Vm.TranslateFailed += msg => ShowInfo(InfoBarSeverity.Error, $"翻译失败：{msg}");
@@ -110,28 +113,7 @@ namespace OcrTranslator.Views
             ShowWindowCommand = new RelayCommand(ForceForeground);
             TrayCaptureCommand = new RelayCommand(() => DispatcherQueue.TryEnqueue(StartOCR));
             MenuSettingsCommand = new RelayCommand(() => DispatcherQueue.TryEnqueue(OpenSettingsWindow));
-            MenuExitCommand = new RelayCommand(() =>
-            {
-                _isForceExiting = true;
-                try
-                {
-                    SaveComboBoxState();
-                    _windowPlacement.Save(this, "MainWindow");
-                }
-                catch { }
-                _hotkeyManager?.Dispose();
-                if (TrayIcon != null) { TrayIcon.Visibility = Visibility.Collapsed; TrayIcon.Dispose(); }
-                _previousAudioStream?.Dispose();
-                _mediaPlayer.Dispose();
-                CancelActiveOcr();
-                _rapidOcr.Dispose();
-                _tableOcr.Dispose();
-                _ttsCts?.Cancel();
-                _ttsCts?.Dispose();
-                Vm.CancelTranslation();
-                Logger.Flush();
-                Environment.Exit(0);
-            });
+            MenuExitCommand = new RelayCommand(GracefulExitForUpdate);
 
             this.InitializeComponent();
             this.Bindings.Update();
@@ -200,6 +182,11 @@ namespace OcrTranslator.Views
             {
                 await Task.Delay(1000);
                 await _tokenProvider.WarmupAsync();
+                if (_settings.AutoCheckUpdate)
+                {
+                    await Task.Delay(3000);
+                    await CheckUpdateSilentlyAsync();
+                }
             });
 
             Logger.Info("MainWindow", "MainWindow 初始化完成");
@@ -1014,6 +1001,69 @@ namespace OcrTranslator.Views
                 int idx = _settings.SelectedVoice;
                 if (idx >= 0 && idx < VoiceComboBox.Items.Count) VoiceComboBox.SelectedIndex = idx;
             }
+        }
+
+        /// <summary>优雅释放热键、托盘图标、ONNX 会话并退出（供托盘退出与自动热更新共用）。</summary>
+        public void GracefulExitForUpdate()
+        {
+            _isForceExiting = true;
+            CancelTrayMemoryTrim();
+            try
+            {
+                SaveComboBoxState();
+                _windowPlacement.Save(this, "MainWindow");
+            }
+            catch { }
+            _hotkeyManager?.Dispose();
+            if (TrayIcon != null) { TrayIcon.Visibility = Visibility.Collapsed; TrayIcon.Dispose(); }
+            _previousAudioStream?.Dispose();
+            _mediaPlayer.Dispose();
+            CancelActiveOcr();
+            _rapidOcr.Dispose();
+            _tableOcr.Dispose();
+            _ttsCts?.Cancel();
+            _ttsCts?.Dispose();
+            Vm.CancelTranslation();
+            Logger.Flush();
+            Environment.Exit(0);
+        }
+
+        private async Task CheckUpdateSilentlyAsync()
+        {
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                var info = await _updater.CheckForUpdateAsync(cts.Token);
+                if (!info.HasUpdate) return;
+
+                _pendingUpdate = info;
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (UpdateAvailableBadgeText != null)
+                        UpdateAvailableBadgeText.Text = $"发现新版 {info.LatestTag}";
+                    if (UpdateAvailableBadgeBtn != null)
+                        UpdateAvailableBadgeBtn.Visibility = Visibility.Visible;
+
+                    if (!string.Equals(_settings.LastIgnoredUpdateTag, info.LatestTag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _settings.LastIgnoredUpdateTag = info.LatestTag;
+                        ShowInfo(InfoBarSeverity.Informational, $"发现 BabelLens 新版本 {info.LatestTag}，可点击底栏胶囊或「控制中心 → 关于」一键更新");
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                Logger.Info("Updater", $"静默检查更新跳过: {ex.Message}");
+            }
+        }
+
+        private void GithubStarFooterBtn_Click(object sender, RoutedEventArgs e)
+            => AppUpdateService.OpenExternalUrl(AppUpdateService.RepoUrl);
+
+        private void UpdateAvailableBadgeBtn_Click(object sender, RoutedEventArgs e)
+        {
+            OpenSettingsWindow();
+            _settingsWindow?.NavigateToAboutAndShowUpdate(_pendingUpdate);
         }
 
         private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();

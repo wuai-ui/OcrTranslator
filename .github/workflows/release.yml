@@ -28,25 +28,42 @@ jobs:
       - name: Restore & Build (Release x64, framework-dependent)
         run: msbuild OcrTranslator.csproj -p:Configuration=Release -p:Platform=x64 -p:SelfContained=false -p:WindowsAppSDKSelfContained=false -restore
 
+      - name: Resolve version & package name
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = ""
+          if ("${{ github.ref }}".StartsWith("refs/tags/")) {
+            $tag = "${{ github.ref }}".Substring("refs/tags/".Length)
+          } else {
+            [xml]$proj = Get-Content OcrTranslator.csproj
+            $v = ($proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+            $tag = "v$v"
+          }
+          $pkgName = "BabelLens_${tag}_x64"
+          echo "pkg_name=$pkgName" >> $env:GITHUB_OUTPUT
+          echo "zip_file=${pkgName}.zip" >> $env:GITHUB_OUTPUT
+
       - name: Trim non-win-x64 runtimes & Zip package
+        shell: pwsh
         run: |
           $pub = "bin\x64\Release\net10.0-windows10.0.19041.0"
           $rt = Join-Path $pub "runtimes"
           if (Test-Path $rt) {
             Get-ChildItem $rt -Directory | Where-Object { $_.Name -notin @("win-x64", "win") } | Remove-Item -Recurse -Force
           }
-          Compress-Archive -Path "$pub\*" -DestinationPath BabelLens_v6.23_x64.zip
+          Compress-Archive -Path "$pub\*" -DestinationPath "${{ steps.ver.outputs.zip_file }}" -Force
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BabelLens_v6.23_x64
-          path: BabelLens_v6.23_x64.zip
+          name: ${{ steps.ver.outputs.pkg_name }}
+          path: ${{ steps.ver.outputs.zip_file }}
           retention-days: 30
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: BabelLens_v6.23_x64.zip
+          files: ${{ steps.ver.outputs.zip_file }}
           generate_release_notes: true

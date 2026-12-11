@@ -372,20 +372,42 @@
         <InfoBar x:Name="StatusInfoBar" Grid.Row="3" Margin="18,6,18,6"
                  IsOpen="False" IsClosable="True" CornerRadius="6"/>
 
-        <!-- Row 4: 28px 精工底部状态栏（实时引擎入口 + 键帽式快捷键引导） -->
+        <!-- Row 4: 28px 精工底部状态栏（实时引擎入口 + 克制 GitHub 点星/更新徽章 + 键帽式快捷键引导） -->
         <Border Grid.Row="4" Background="{ThemeResource ChromeBackgroundBrush}"
                 BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,1,0,0"
                 Padding="18,0">
             <Grid>
-                <Button HorizontalAlignment="Left" VerticalAlignment="Center"
-                        Background="Transparent" BorderThickness="0" Padding="4,2" CornerRadius="4"
-                        Click="SettingsButton_Click" ToolTipService.ToolTip="点击打开控制中心切换模型或翻译引擎">
-                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                        <Ellipse Width="6" Height="6" Fill="{ThemeResource SuccessBrush}" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="EngineStatusText" Text="本地离线 · v4+v5 融合 · 谷歌免费翻译" FontSize="12"
-                                   Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
+                <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                    <Button VerticalAlignment="Center"
+                            Background="Transparent" BorderThickness="0" Padding="4,2" CornerRadius="4"
+                            Click="SettingsButton_Click" ToolTipService.ToolTip="点击打开控制中心切换模型或翻译引擎">
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="{ThemeResource SuccessBrush}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="EngineStatusText" Text="本地离线 · v4+v5 融合 · 谷歌免费翻译" FontSize="12"
+                                       Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Width="1" Height="12" Background="{ThemeResource CardBorderBrush}" VerticalAlignment="Center"/>
+
+                    <!-- 克制的开源点星微入口 -->
+                    <Button x:Name="GithubStarFooterBtn" VerticalAlignment="Center"
+                            Background="Transparent" BorderThickness="0" Padding="5,2" CornerRadius="4"
+                            Click="GithubStarFooterBtn_Click"
+                            ToolTipService.ToolTip="开源免费 · 前往 GitHub (zfstorm/OcrTranslator) 点亮 Star 支持作者">
+                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE734;" FontSize="11" Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="GitHub" FontSize="11" Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- 检测到新版时优雅显现的一键更新微胶囊 -->
+                    <Button x:Name="UpdateAvailableBadgeBtn" VerticalAlignment="Center" Visibility="Collapsed"
+                            Style="{StaticResource DirectionPillButton}" Padding="7,1" MinHeight="20"
+                            Click="UpdateAvailableBadgeBtn_Click" ToolTipService.ToolTip="点击前往控制中心查看更新日志并一键热更新">
+                        <TextBlock x:Name="UpdateAvailableBadgeText" Text="发现新版本" FontSize="11" VerticalAlignment="Center"/>
+                    </Button>
+                </StackPanel>
 
                 <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="12">
                     <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">

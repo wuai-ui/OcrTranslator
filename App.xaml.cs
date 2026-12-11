@@ -138,12 +138,18 @@ public partial class App : Application
             c.Timeout = TimeSpan.FromMinutes(10);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("BabelLens/6.24");
         }).ConfigurePrimaryHttpMessageHandler(CreatePrimaryHandler);
+        services.AddHttpClient("github-update", c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(12);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("BabelLens/6.24");
+        }).ConfigurePrimaryHttpMessageHandler(CreatePrimaryHandler);
 
         // 基础设施
         services.AddSingleton<SettingsService>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton<OfflineModelManager>();
         services.AddSingleton<HardwareAccelerationService>();
+        services.AddSingleton<AppUpdateService>();
 
         // 引擎实现 + 动态路由（支持 PP-OCRv6 高精度本地离线 / 百度云端 / Windows 原生离线 / OpenAI 兼容翻译）
         services.AddSingleton<IBaiduTokenProvider, BaiduTokenProvider>();

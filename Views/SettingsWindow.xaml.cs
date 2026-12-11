@@ -23,7 +23,11 @@ namespace OcrTranslator.Views
         private readonly HardwareAccelerationService _hwAccel;
         private readonly RapidOcrLocalEngine _rapidOcr;
         private readonly OpenAiCompatibleTranslator _openAiTranslator;
+        private readonly AppUpdateService _updater;
+        private readonly ClipboardService _clipboard;
         private System.Threading.CancellationTokenSource _modelDownloadCts;
+        private System.Threading.CancellationTokenSource _updateCts;
+        private AppUpdateService.UpdateCheckResult _latestUpdateInfo;
 
         /// <summary>设置页数据（模式/字体开关、字体搜索）。</summary>
         public SettingsViewModel Vm { get; }
@@ -86,6 +90,8 @@ namespace OcrTranslator.Views
             _hwAccel = App.Services.GetService<HardwareAccelerationService>();
             _rapidOcr = App.Services.GetService<RapidOcrLocalEngine>();
             _openAiTranslator = App.Services.GetService<OpenAiCompatibleTranslator>();
+            _updater = App.Services.GetService<AppUpdateService>();
+            _clipboard = App.Services.GetService<ClipboardService>();
             Vm = new SettingsViewModel();
 
             InitializeComponent();
@@ -137,6 +143,13 @@ namespace OcrTranslator.Views
                     try { _modelDownloadCts.Cancel(); } catch { }
                     _modelDownloadCts.Dispose();
                     _modelDownloadCts = null;
+                }
+
+                if (_updateCts != null)
+                {
+                    try { _updateCts.Cancel(); } catch { }
+                    _updateCts.Dispose();
+                    _updateCts = null;
                 }
 
                 // 从主题服务注销，避免对已关闭窗口的元素设置 RequestedTheme
@@ -244,8 +257,144 @@ namespace OcrTranslator.Views
             OcrHotkeyBtn.Content = _currentOcrHotkey;
             TranslateHotkeyBtn.Content = _currentTranslateHotkey;
 
-            // 开机自启状态
+            // 开机自启与自动更新状态
             StartupSwitch.IsOn = _startup.IsEnabled();
+            if (AutoCheckUpdateSwitch != null)
+                AutoCheckUpdateSwitch.IsOn = _settings.AutoCheckUpdate;
+            if (AboutVersionBadge != null)
+                AboutVersionBadge.Text = $"v{AppUpdateService.GetCurrentVersionString()}";
+        }
+
+        /// <summary>供主窗口发现新版本时直达「关于」页并预填最新更新信息。</summary>
+        public void NavigateToAboutAndShowUpdate(AppUpdateService.UpdateCheckResult preloaded = null)
+        {
+            foreach (var item in SettingsNav.MenuItems)
+            {
+                if (item is NavigationViewItem navItem && navItem.Tag?.ToString() == "AboutTab")
+                {
+                    SettingsNav.SelectedItem = navItem;
+                    break;
+                }
+            }
+
+            if (preloaded != null)
+                RenderUpdateCheckResult(preloaded);
+        }
+
+        private void RenderUpdateCheckResult(AppUpdateService.UpdateCheckResult info)
+        {
+            _latestUpdateInfo = info;
+            if (info.HasUpdate)
+            {
+                string sizeStr = info.AssetSizeBytes > 0 ? $"（{info.AssetSizeBytes / 1048576.0:F1} MB）" : "";
+                UpdateStatusText.Text = $"发现新版本 {info.LatestTag}{sizeStr}（当前 v{info.CurrentVersion}），支持一键自动下载并热更新重启。";
+                ApplyUpdateBtn.Content = $"下载并更新至 {info.LatestTag}";
+                ApplyUpdateBtn.Visibility = string.IsNullOrWhiteSpace(info.DownloadUrl) ? Visibility.Collapsed : Visibility.Visible;
+                UpdateNotesText.Text = info.ReleaseNotes;
+                UpdateNotesBox.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                UpdateStatusText.Text = $"当前已是最新版本（v{info.CurrentVersion}，GitHub 最新：{info.LatestTag}）。";
+                ApplyUpdateBtn.Visibility = Visibility.Collapsed;
+                UpdateNotesBox.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private async void CheckUpdateBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (_updater == null) return;
+            CheckUpdateBtn.IsEnabled = false;
+            ApplyUpdateBtn.Visibility = Visibility.Collapsed;
+            UpdateStatusText.Text = "正在连接 GitHub 检查最新版本…";
+            try
+            {
+                using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
+                var info = await _updater.CheckForUpdateAsync(cts.Token);
+                RenderUpdateCheckResult(info);
+            }
+            catch (Exception ex)
+            {
+                UpdateStatusText.Text = $"检查更新失败：{ex.Message}";
+            }
+            finally
+            {
+                CheckUpdateBtn.IsEnabled = true;
+            }
+        }
+
+        private async void ApplyUpdateBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (_updater == null || _latestUpdateInfo == null || !_latestUpdateInfo.HasUpdate) return;
+
+            if (_updateCts != null)
+            {
+                try { _updateCts.Cancel(); } catch { }
+                return;
+            }
+
+            _updateCts = new System.Threading.CancellationTokenSource();
+            var cts = _updateCts;
+            CheckUpdateBtn.IsEnabled = false;
+            ApplyUpdateBtn.Content = "取消下载";
+            UpdateDownloadProgress.Value = 0;
+            UpdateDownloadProgress.IsIndeterminate = false;
+            UpdateDownloadProgress.Visibility = Visibility.Visible;
+
+            var progress = new Progress<AppUpdateService.DownloadProgressInfo>(p =>
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    UpdateDownloadProgress.IsIndeterminate = p.TotalBytes <= 0 && p.Percent < 100;
+                    UpdateDownloadProgress.Value = p.Percent;
+                    UpdateStatusText.Text = p.StatusText;
+                });
+            });
+
+            try
+            {
+                string stagingDir = await _updater.DownloadAndStageUpdateAsync(_latestUpdateInfo, progress, cts.Token);
+                UpdateStatusText.Text = "校验完成，正在应用更新并自动重启 BabelLens…";
+                _updater.LaunchApplyUpdateScript(stagingDir);
+                App.MainWindowInstance?.GracefulExitForUpdate();
+            }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
+            {
+                UpdateStatusText.Text = "已取消下载更新。";
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Settings", "自动更新失败", ex);
+                UpdateStatusText.Text = $"更新失败：{ex.Message}（可点击右侧「查看 Release 页面」手动下载）";
+            }
+            finally
+            {
+                if (ReferenceEquals(_updateCts, cts))
+                    _updateCts = null;
+                cts.Dispose();
+                CheckUpdateBtn.IsEnabled = true;
+                UpdateDownloadProgress.Visibility = Visibility.Collapsed;
+                if (_latestUpdateInfo != null && _latestUpdateInfo.HasUpdate)
+                    ApplyUpdateBtn.Content = $"下载并更新至 {_latestUpdateInfo.LatestTag}";
+            }
+        }
+
+        private void OpenReleasePageBtn_Click(object sender, RoutedEventArgs e)
+            => AppUpdateService.OpenExternalUrl(_latestUpdateInfo?.HtmlUrl ?? AppUpdateService.ReleasesUrl);
+
+        private void StarGithubBtn_Click(object sender, RoutedEventArgs e)
+            => AppUpdateService.OpenExternalUrl(AppUpdateService.RepoUrl);
+
+        private void OpenGithubIssuesBtn_Click(object sender, RoutedEventArgs e)
+            => AppUpdateService.OpenExternalUrl(AppUpdateService.IssuesUrl);
+
+        private void CopyRepoUrlBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _clipboard?.SetText(AppUpdateService.RepoUrl);
+            CopyRepoUrlBtn.Content = "已复制链接";
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            t.Tick += (s, ev) => { t.Stop(); CopyRepoUrlBtn.Content = "复制仓库地址"; };
+            t.Start();
         }
 
         private void FontSearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -713,6 +862,8 @@ namespace OcrTranslator.Views
 
             _settings.AutoTranslate = AutoTranslateSwitch.IsOn;
             _settings.OcrFocusOriginal = OcrFocusSwitch.IsOn;
+            if (AutoCheckUpdateSwitch != null)
+                _settings.AutoCheckUpdate = AutoCheckUpdateSwitch.IsOn;
 
             // 保存默认 OCR 模式
             if (DefaultOcrModeComboBox.SelectedItem is ComboBoxItem selectedMode)
