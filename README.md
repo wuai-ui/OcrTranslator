@@ -3,7 +3,7 @@
 Windows 桌面端极速 **截图 OCR → 空间智能排版 → 多引擎翻译 → 语音朗读** 一体化工具。
 基于 **.NET 10 + WinUI 3 + Windows App SDK 2.5**，绿色便携（x64 精简包仅 **37.5 MB**）、解压即用。
 
-> 最新版本：**v6.23** · [下载 Release](https://github.com/zfstorm/OcrTranslator/releases/tag/v6.23) · [完整架构与 v6.23 技术演进文档](docs/技术文档-v6.23架构与演进.md)
+> 最新版本：**v6.24** · [下载 Release](https://github.com/wuai-ui/OcrTranslator/releases/latest) · [完整架构与 v6.23 技术演进文档](docs/技术文档-v6.23架构与演进.md)
 
 ---
 
@@ -61,7 +61,7 @@ flowchart LR
 
 ## 下载与运行
 
-1. 从 [Releases](https://github.com/zfstorm/OcrTranslator/releases/latest) 下载 `BabelLens_v6.23_x64.zip`（约 37.5 MB）
+1. 从 [Releases](https://github.com/wuai-ui/OcrTranslator/releases/latest) 下载 `BabelLens_v6.24_x64.zip`（约 37.9 MB）
 2. 解压到任意目录（例如 `D:\BabelLens`），双击 `OcrTranslator.exe`
 
 **运行依赖**（框架依赖部署，不含运行时）：

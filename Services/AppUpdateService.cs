@@ -23,13 +23,13 @@ namespace OcrTranslator.Services;
 /// </summary>
 public sealed class AppUpdateService
 {
-    public const string RepoOwner = "zfstorm";
+    public const string RepoOwner = "wuai-ui";
     public const string RepoName = "OcrTranslator";
-    public const string RepoUrl = "https://github.com/zfstorm/OcrTranslator";
-    public const string IssuesUrl = "https://github.com/zfstorm/OcrTranslator/issues";
-    public const string ReleasesUrl = "https://github.com/zfstorm/OcrTranslator/releases";
-    private const string LatestApiUrl = "https://api.github.com/repos/zfstorm/OcrTranslator/releases/latest";
-    private const string LatestPageUrl = "https://github.com/zfstorm/OcrTranslator/releases/latest";
+    public const string RepoUrl = "https://github.com/wuai-ui/OcrTranslator";
+    public const string IssuesUrl = "https://github.com/wuai-ui/OcrTranslator/issues";
+    public const string ReleasesUrl = "https://github.com/wuai-ui/OcrTranslator/releases";
+    private const string LatestApiUrl = "https://api.github.com/repos/wuai-ui/OcrTranslator/releases/latest";
+    private const string LatestPageUrl = "https://github.com/wuai-ui/OcrTranslator/releases/latest";
 
     private readonly IHttpClientFactory _httpFactory;
 

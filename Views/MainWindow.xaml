@@ -394,7 +394,7 @@
                     <Button x:Name="GithubStarFooterBtn" VerticalAlignment="Center"
                             Background="Transparent" BorderThickness="0" Padding="5,2" CornerRadius="4"
                             Click="GithubStarFooterBtn_Click"
-                            ToolTipService.ToolTip="开源免费 · 前往 GitHub (zfstorm/OcrTranslator) 点亮 Star 支持作者">
+                            ToolTipService.ToolTip="开源免费 · 前往 GitHub (wuai-ui/OcrTranslator) 点亮 Star 支持作者">
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                             <FontIcon Glyph="&#xE734;" FontSize="11" Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
                             <TextBlock Text="GitHub" FontSize="11" Foreground="{ThemeResource TextTertiaryBrush}" VerticalAlignment="Center"/>
